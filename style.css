@@ -15,3 +15,5 @@ html.lifttap-standalone-lock nav,html.lifttap-standalone-lock main,html.lifttap-
 .settings-panel h2{min-width:0;overflow-wrap:anywhere}
 input[type=date],input[type=time]{max-width:100%;min-width:0}
 @media(max-width:700px){input:not([type=checkbox]),textarea,select{font-size:16px!important}}
+
+.sync-conflict{margin-top:12px;padding:12px;border:1px solid #e8d7b7;border-radius:12px;background:#fff9ee}.sync-conflict p{margin:7px 0}.sync-conflict .btn{font-size:13px}#shared-sync-status{overflow-wrap:anywhere}

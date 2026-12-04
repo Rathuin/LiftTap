@@ -14,7 +14,7 @@ if (LIFTTAP_STANDALONE) {
     if (e.cancelable) e.preventDefault();
   }, {passive:false});
 }
-const VERSION='1.0.4', $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VERSION='1.1.0', $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths={more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',scan:'<path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M4 12h16"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',profiles:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',settings:'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="M10.5 2h3l.6 2.4 1.5.9 2.4-.7 2.1 2.1-.7 2.4.9 1.5 2.2.6v3l-2.2.6-.9 1.5.7 2.4-2.1 2.1-2.4-.7-1.5.9-.6 2.1h-3l-.6-2.1-1.5-.9-2.4.7-2.1-2.1.7-2.4-.9-1.5-2.2-.6v-3l2.2-.6.9-1.5-.7-2.4 2.1-2.1 2.4.7 1.5-.9.6-2.4Z"/>',dumbbell:'<path d="M2 10v4m3-7v10m3-12v14m8-14v14m3-12v10m3-7v4M8 12h8"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',plus:'<path d="M12 5v14M5 12h14"/>',chevron:'<path d="m9 18 6-6-6-6"/>',back:'<path d="m15 18-6-6 6-6"/>',check:'<path d="m4 12 5 5L20 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',edit:'<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>',trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',chart:'<path d="M4 20V4m0 16h17M8 15l4-4 3 2 5-7"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',camera:'<path d="M3 7h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/>'};
 const ico=(n,cl='')=>`<svg class="icon ${cl}" viewBox="0 0 24 24" aria-hidden="true">${paths[n]||paths.info}</svg>`;
 const defaultSettings={sets:3,reps:10,unit:'lb',duplicates:true,endpoint:'',token:'',profiles:[{id:'coco',name:'Coco'},{id:'briggles',name:'Briggles'}]};
@@ -30,7 +30,7 @@ const participants=r=>Object.keys(r.people||{}).filter(id=>r.people[id].length).
 const sortRecords=()=>records.sort((a,b)=>(b.date+'T'+b.time).localeCompare(a.date+'T'+a.time));
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('LiftTap',1);req.onupgradeneeded=()=>{req.result.createObjectStore('data')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 function getData(){return new Promise((resolve,reject)=>{const t=db.transaction('data').objectStore('data').get('state');t.onsuccess=()=>resolve(t.result);t.onerror=()=>reject(t.error)})}
-let pendingWrites=0;function saveData(){pendingWrites++;return new Promise((resolve,reject)=>{const t=db.transaction('data','readwrite');t.objectStore('data').put({settings,records},'state');t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)}).finally(()=>{pendingWrites--})}
+let pendingWrites=0;function saveData(){pendingWrites++;return new Promise((resolve,reject)=>{const t=db.transaction('data','readwrite');t.objectStore('data').put({settings,records,syncState},'state');t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)}).finally(()=>{pendingWrites--})}
 let toastTimer;function toast(msg){const el=$('#toast');el.textContent=msg;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3500)}
 function navTo(p){if(page==='editor'&&draft&&!confirm('Discard unsaved changes?'))return;draft=null;page=p;render();window.scrollTo(0,0)}
 function btn(label,action,icon='',cls='',attrs=''){return `<button type="button" class="btn ${cls}" data-action="${action}" ${attrs}>${icon?ico(icon):''}${esc(label)}</button>`}
@@ -53,10 +53,10 @@ function volume(e){return e.sets.reduce((a,s)=>a+(s.weight!==''&&s.weight!=null&
 function detail(){const r=records.find(x=>x.id===detailId);if(!r){page='history';return history()}const ids=settings.profiles.filter(p=>r.people[p.id]?.length);if(!settings.profiles.some(p=>p.id===selectedProfile))selectedProfile=ids[0]?.id||settings.profiles[0].id;return `<div class="row between"><h1>${esc(r.title)}</h1>${btn('Edit','edit','edit','small')}</div><p class="muted">${fmtDate(r.date)} · ${fmtTime(r.time)} · ${esc(participants(r))}</p>${r.demo?notice('Example workout — excluded from progress'):''}${profileSwitch(selectedProfile,'detail-profile')}${(r.people[selectedProfile]||[]).map(e=>`<div class="card"><h2>${esc(e.name)}</h2>${e.notes?`<p class="muted">${esc(e.notes)}</p>`:''}${e.sets.map((s,i)=>`<div class="summary-row"><span>Set ${i+1}</span><strong>${s.weight===''||s.weight==null?'—':fmt(s.weight)+' '+esc(r.unit)} × ${s.reps===''||s.reps==null?'—':fmt(s.reps)}</strong></div>`).join('')}<div class="notice">${ico('chart')}<span>Recorded load × reps: <strong>${fmt(volume(e))} ${esc(r.unit)}</strong></span></div></div>`).join('')||empty('No sets for this profile','Switch profiles or edit this workout.')}${r.notes?`<div class="card"><h3>Notes</h3><p>${esc(r.notes)}</p></div>`:''}${r.photo?`<div class="card"><h3>Saved photo</h3><img class="photo" src="${esc(r.photo)}" alt="Saved whiteboard"></div>`:''}${btn('Delete workout','delete','trash','danger full')}`}
 function profiles(){return `<h1>Profiles & progress</h1><p class="muted">Individual logs, shared workout sessions.</p>${settings.profiles.map(p=>`<div class="card"><div class="row between"><h2>${ico('user')} ${esc(p.name)}</h2><span class="tag">${records.filter(r=>!r.demo&&r.people[p.id]?.length).length} workouts</span></div>${btn('View workout history','open-profile','history','full',`data-id="${esc(p.id)}"`)}${btn('View exercise progress','progress','chart','outline full',`data-id="${esc(p.id)}"`)}</div>`).join('')}`}
 function progress(){const all=records.filter(r=>!r.demo).flatMap(r=>(r.people[progressProfile]||[]).map(e=>({r,e}))),names=[...new Set(all.map(x=>x.e.name))].sort();if(!names.includes(progressExercise))progressExercise=names[0]||'';const pts=all.filter(x=>x.e.name===progressExercise).map(({r,e})=>({date:r.date,unit:r.unit,max:Math.max(...e.sets.filter(s=>s.weight!==''&&s.weight!=null&&s.reps>0).map(s=>Number(s.weight)))})).filter(p=>Number.isFinite(p.max)).reverse();const unit=pts.at(-1)?.unit||settings.unit;const same=pts.filter(p=>p.unit===unit);const max=Math.max(1,...same.map(p=>p.max)),start=same[0]?.max||0,best=Math.max(0,...same.map(p=>p.max));return `<h1>Exercise progress</h1>${profileSwitch(progressProfile,'progress-profile')}${names.length?`<div class="card"><label class="field">Exercise<select id="progress-select">${names.map(n=>`<option ${n===progressExercise?'selected':''}>${esc(n)}</option>`).join('')}</select></label><div class="section"><small>Heaviest recorded set (${unit})</small><h1>${fmt(best)} ${unit}</h1><svg class="chart" viewBox="0 0 320 145" role="img" aria-label="Recorded maximum weight over time">${[0,1,2,3,4].map(i=>`<line x1="35" x2="310" y1="${12+i*27}" y2="${12+i*27}" stroke="#dbe2e8"/><text x="29" y="${16+i*27}" text-anchor="end" font-size="9" fill="#657482">${fmt(max*(1-i/4))}</text>`).join('')}<polyline fill="none" stroke="#1599e3" stroke-width="3" points="${same.map((p,i)=>`${35+i*275/Math.max(1,same.length-1)},${120-p.max/max*108}`).join(' ')}"/>${same.map((p,i)=>`<circle cx="${35+i*275/Math.max(1,same.length-1)}" cy="${120-p.max/max*108}" r="3.5" fill="#1599e3"/>`).join('')}</svg><div class="grid3"><div><small>First</small><h3>${fmt(start)}</h3></div><div><small>Latest</small><h3>${fmt(same.at(-1)?.max||0)}</h3></div><div><small>Best</small><h3>${fmt(best)}</h3></div></div><p class="muted">Only completed weighted sets in the latest recorded unit are compared. Weight alone is not a measure of total strength.</p></div></div>${section('Previous sessions',historyRows([...new Map(all.filter(x=>x.e.name===progressExercise).map(x=>[x.r.id,x.r])).values()]))}`:empty('No exercise history','Save real workouts to begin tracking progress.')}`}
-function settingsPage(){return `<div class="settings-heading"><div class="settings-overline">MAKE IT YOURS</div><h1>More</h1></div><div class="card settings-panel"><div class="row between"><h2>Share LiftTap</h2><span class="tag settings-neutral">Friends &amp; family</span></div><p class="muted">Send the same website link to someone else. Their workouts and settings stay separate on their own device. AI scanning requires their own authorized scanner connection.</p>${btn('Share app link','share-app','','settings-line full')}</div><div class="card settings-panel"><div class="row between"><h2>App updates</h2><span class="tag settings-version">Version ${VERSION}</span></div><p class="muted">LiftTap checks for new versions when you open or return to the app. If an update is available, you can install it without losing your saved workouts.</p>${btn('↻ Check for updates','check-updates','','settings-line full')}${btn("✦ What's new in LiftTap",'whats-new','','settings-line full')}</div><div class="card settings-panel"><div class="row between"><h2>Check Out Our Companion App!</h2><span class="tag settings-companion-tag">Nutrition</span></div><div class="row companion-brand"><span class="companion-logo macro-logo" aria-hidden="true">M.</span><div><h3>MacroTap</h3><small>FOOD · GOALS · PROGRESS</small></div></div><p class="muted">Track calories, protein, carbs and fats alongside your workouts. Two apps, one fitness routine.</p><a class="btn settings-line full" href="https://macrotap.biggscorey.workers.dev/" target="_blank" rel="noopener noreferrer">↗ Open MacroTap</a></div>${section('Workout defaults',`<div class="card stack"><div class="field-row">${field('Default sets','sets',settings.sets,'number','min="1" max="20"')}${field('Default reps','reps',settings.reps,'number','min="1" max="500"')}</div><label class="field">Default weight unit<select data-setting="unit"><option value="lb" ${settings.unit==='lb'?'selected':''}>Pounds (lb)</option><option value="kg" ${settings.unit==='kg'?'selected':''}>Kilograms (kg)</option></select></label><label class="check"><input type="checkbox" data-setting="duplicates" ${settings.duplicates?'checked':''}> Warn about potential duplicate workouts</label><p class="muted">Defaults apply to new workouts only. Existing logs stay unchanged.</p></div>`)}${section('Profile names',`<div class="card stack">${settings.profiles.map(p=>`<label class="field">Profile name<input data-profile-name="${esc(p.id)}" value="${esc(p.name)}" maxlength="40"></label>`).join('')}</div>`)}${section('AI recognition connection',`<div class="card stack"><p class="muted">Connect the included secure scanner backend. When connected, selected photos are sent to the scanner and its AI provider for recognition. Do not enter an OpenAI API key here.</p><label class="field">Scanner base URL<input type="url" data-setting="endpoint" placeholder="https://your-scanner.example" value="${esc(settings.endpoint)}"></label><label class="field">Scanner access code<input type="password" data-setting="token" value="${esc(settings.token)}" placeholder="Optional if not configured" autocomplete="off"></label>${notice(settings.endpoint?'Scanner URL saved. Live recognition depends on backend configuration.':'Scanner not connected. Manual logging and photo attachments work locally.')}</div>`)}${section('Backup & storage',`<div class="card stack"><p class="muted">Workouts and photos stay in this browser. Export backups before clearing site data or switching phones. Cloud sync is not connected in this release.</p>${btn('Export workout backup','export','download','outline full')}${btn('Import backup (merge)','import','image','full')}</div>`)}${section('About LiftTap',`<div class="card"><h3>LiftTap v${VERSION}</h3><p class="muted">AI workout logbook · Foundation release</p></div>`)}`}
+function settingsPage(){return `<div class="settings-heading"><div class="settings-overline">MAKE IT YOURS</div><h1>More</h1></div><div class="card settings-panel"><div class="row between"><h2>Share LiftTap</h2><span class="tag settings-neutral">Friends &amp; family</span></div><p class="muted">Send the same website link to someone else. Their workouts and settings are private by default. Only people with your private shared sync code can join your shared history. AI scanning requires an authorized scanner connection.</p>${btn('Share app link','share-app','','settings-line full')}</div><div class="card settings-panel"><div class="row between"><h2>App updates</h2><span class="tag settings-version">Version ${VERSION}</span></div><p class="muted">LiftTap checks for new versions when you open or return to the app. If an update is available, you can install it without losing your saved workouts.</p>${btn('↻ Check for updates','check-updates','','settings-line full')}${btn("✦ What's new in LiftTap",'whats-new','','settings-line full')}</div><div class="card settings-panel"><div class="row between"><h2>Check Out Our Companion App!</h2><span class="tag settings-companion-tag">Nutrition</span></div><div class="row companion-brand"><span class="companion-logo macro-logo" aria-hidden="true">M.</span><div><h3>MacroTap</h3><small>FOOD · GOALS · PROGRESS</small></div></div><p class="muted">Track calories, protein, carbs and fats alongside your workouts. Two apps, one fitness routine.</p><a class="btn settings-line full" href="https://macrotap.biggscorey.workers.dev/" target="_blank" rel="noopener noreferrer">↗ Open MacroTap</a></div>${sharedSyncPanel()}${section('Workout defaults',`<div class="card stack"><div class="field-row">${field('Default sets','sets',settings.sets,'number','min="1" max="20"')}${field('Default reps','reps',settings.reps,'number','min="1" max="500"')}</div><label class="field">Default weight unit<select data-setting="unit"><option value="lb" ${settings.unit==='lb'?'selected':''}>Pounds (lb)</option><option value="kg" ${settings.unit==='kg'?'selected':''}>Kilograms (kg)</option></select></label><label class="check"><input type="checkbox" data-setting="duplicates" ${settings.duplicates?'checked':''}> Warn about potential duplicate workouts</label><p class="muted">Defaults apply to new workouts only. Existing logs stay unchanged.</p></div>`)}${section('Profile names',`<div class="card stack">${settings.profiles.map(p=>`<label class="field">Profile name<input data-profile-name="${esc(p.id)}" value="${esc(p.name)}" maxlength="40"></label>`).join('')}</div>`)}${section('AI recognition connection',`<div class="card stack"><p class="muted">Connect the included secure scanner backend. When connected, selected photos are sent to the scanner and its AI provider for recognition. Do not enter an OpenAI API key here.</p><label class="field">Scanner base URL<input type="url" data-setting="endpoint" placeholder="https://your-scanner.example" value="${esc(settings.endpoint)}"></label><label class="field">Scanner access code<input type="password" data-setting="token" value="${esc(settings.token)}" placeholder="Optional if not configured" autocomplete="off"></label>${notice(settings.endpoint?'Scanner URL saved. Live recognition depends on backend configuration.':'Scanner not connected. Manual logging and photo attachments work locally.')}</div>`)}${section('Backup & storage',`<div class="card stack"><p class="muted">A local copy of your workouts and original photos stays in this browser. Shared sync is optional and sends workout details, not photos. Export backups before clearing site data or switching phones.</p>${btn('Export workout backup','export','download','outline full')}${btn('Import backup (merge)','import','image','full')}</div>`)}${section('About LiftTap',`<div class="card"><h3>LiftTap v${VERSION}</h3><p class="muted">AI workout logbook · Foundation release</p></div>`)}`}
 function render(){const navPage=page==='editor'?'scan':page==='detail'?'history':page==='progress'?'profiles':page;$('#header').innerHTML=`<div class="brand">${ico('dumbbell')}<span>LiftTap</span></div><button class="ghost" data-action="nav" data-id="settings" aria-label="Settings">${ico('settings')}</button>`;$('#nav').innerHTML=tabs.map(([p,t])=>`<button data-action="nav" data-id="${p}" class="${navPage===p?'active':''}" ${navPage===p?'aria-current="page"':''}>${ico(p==='settings'?'more':p)}<span>${t}</span></button>`).join('');$('#main').innerHTML=({home,scan,editor,history,detail,profiles,progress,settings:settingsPage}[page]||home)()}
 function cleanDraft(){const d=structuredClone(draft);d.title=d.title.trim();if(!d.title)throw Error('Enter a workout name.');if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||!/^\d{2}:\d{2}$/.test(d.time))throw Error('Enter a valid date and time.');let count=0;for(const [id,es] of Object.entries(d.people)){d.people[id]=es.filter(e=>e.name.trim()||e.sets.some(s=>s.weight!==''&&s.weight!=null||s.pin)).map(e=>{e.name=e.name.trim();if(!e.name)throw Error('Name every exercise before saving.');if(!e.sets.length)throw Error('Add at least one set to '+e.name);e.sets=e.sets.map(s=>{const w=s.weight===''||s.weight==null?'':Number(s.weight),r=s.reps===''||s.reps==null?'':Number(s.reps);if(w!==''&&(!Number.isFinite(w)||w<0)||r!==''&&(!Number.isInteger(r)||r<0))throw Error('Check weights and reps for '+e.name);return {...(s.pin!=null&&s.pin!==''?{pin:String(s.pin)}:{}),weight:w,reps:r}});count+=e.sets.length;return e})}if(!count)throw Error('Add at least one exercise.');return d}
-async function persistWorkout(){const d=cleanDraft();if(settings.duplicates&&records.some(r=>r.id!==d.id&&r.date===d.date&&r.title.toLowerCase()===d.title.toLowerCase()&&Object.keys(r.people).some(id=>r.people[id]?.length&&d.people[id]?.length))&&!confirm('A similar workout is already logged on this date. Save another anyway?'))return;const old=records.slice();records=records.filter(r=>r.id!==d.id);records.push(d);sortRecords();try{await saveData()}catch(e){records=old;throw e}detailId=d.id;selectedProfile=editorProfile;draft=null;scanPhoto='';scanStatus='';page='detail';render();toast('Workout saved');window.scrollTo(0,0)}
+async function persistWorkout(){const d=cleanDraft();if(settings.duplicates&&records.some(r=>r.id!==d.id&&r.date===d.date&&r.title.toLowerCase()===d.title.toLowerCase()&&Object.keys(r.people).some(id=>r.people[id]?.length&&d.people[id]?.length))&&!confirm('A similar workout is already logged on this date. Save another anyway?'))return;const old=records.slice();records=records.filter(r=>r.id!==d.id);records.push(d);sortRecords();try{await saveLocalMutation([d],[])}catch(e){records=old;throw e}detailId=d.id;selectedProfile=editorProfile;draft=null;scanPhoto='';scanStatus='';page='detail';render();toast('Workout saved');window.scrollTo(0,0);runSharedSync()}
 async function compressPhoto(file){if(!file.type.startsWith('image/'))throw Error('Choose an image file.');const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const ratio=Math.min(1,2000/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*ratio));canvas.height=Math.max(1,Math.round(img.height*ratio));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.86)}catch(e){throw Error('This photo format could not be opened. Try a JPEG or PNG.')}finally{URL.revokeObjectURL(url)}}
 async function acceptPhoto(file){if(!file)return;if(page==='editor'&&draft&&!confirm('Discard current unsaved workout?'))return;scanPhoto=await compressPhoto(file);scanStatus='';page='scan';draft=null;render();window.scrollTo(0,0);if(settings.endpoint)await recognize()}
 function scannerDraft(result){const d=newDraft(scanPhoto,result.title||'Workout');d.warnings=Array.isArray(result.warnings)?result.warnings.map(String):[];for(const p of settings.profiles){const raw=result.people?.[p.id];if(!Array.isArray(raw))continue;d.people[p.id]=raw.slice(0,60).map(e=>({name:String(e.name||''),notes:String(e.notes||''),sets:(Array.isArray(e.sets)?e.sets:[]).slice(0,40).map(s=>({weight:s.weight==null?'':s.weight,reps:s.reps==null?'':s.reps}))}))}if(!Object.values(d.people).some(es=>es.length))throw Error('No readable exercises found. Try a clearer photo or enter manually.');return d}
@@ -64,8 +64,8 @@ function scannerDraft(result){const d=newDraft(scanPhoto,result.title||'Workout'
 async function recognize(){if(scanBusy)return;if(!scanPhoto){toast('Take or upload a photo first.');return}if(!settings.endpoint){toast('Connect your scanner in Settings first.');return}let endpoint;try{endpoint=new URL(settings.endpoint);if(endpoint.protocol!=='https:'&&!(endpoint.protocol==='http:'&&['localhost','127.0.0.1'].includes(endpoint.hostname)))throw Error()}catch{toast('Use a valid HTTPS scanner URL.');return}scanBusy=true;scanStatus='';render();try{const res=await fetch(endpoint.href.replace(/\/$/,'')+'/scan',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+settings.token},body:JSON.stringify({photo:scanPhoto,profiles:settings.profiles,defaultSets:settings.sets,defaultReps:settings.reps,unit:settings.unit,pin:true}),signal:AbortSignal.timeout(90000)});if(!res.ok){const err=await res.json().catch(()=>({}));throw Error(err.error||'Scanner returned '+res.status)}const data=await res.json();draft=scannerDraft(data);editorProfile=settings.profiles[0].id;page='editor'}catch(e){scanStatus='Could not read the whiteboard: '+e.message;page='scan'}finally{scanBusy=false;render();window.scrollTo(0,0)}}
 function exportBackup(){const safeSettings={...settings,endpoint:'',token:''};const blob=new Blob([JSON.stringify({app:'LiftTap',version:VERSION,settings:safeSettings,records})],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`LiftTap-backup-${localDate()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported')}
 function validateBackup(r){return r&&typeof r.id==='string'&&typeof r.title==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&/^\d{2}:\d{2}$/.test(r.time)&&['lb','kg'].includes(r.unit)&&r.people&&typeof r.people==='object'&&Object.values(r.people).every(es=>Array.isArray(es)&&es.every(e=>typeof e.name==='string'&&Array.isArray(e.sets)&&e.sets.every(s=>s&&typeof s==='object')))&&(!r.photo||/^data:image\/(jpeg|png|webp);base64,/.test(r.photo))}
-async function importBackup(file){if(!file)return;const data=JSON.parse(await file.text());if(data.app!=='LiftTap'||!Array.isArray(data.records)||!data.records.every(validateBackup))throw Error('Invalid LiftTap backup.');const existing=new Set(records.map(r=>r.id)),added=data.records.filter(r=>!existing.has(r.id));if(!confirm(`Import ${added.length} new workouts? Existing workouts will not be overwritten.`))return;const old=records.slice();records.push(...added);sortRecords();try{await saveData()}catch(e){records=old;throw e}render();toast(`${added.length} workouts imported`)}
-async function handleAction(b){const a=b.dataset.action,id=b.dataset.id,i=Number(b.dataset.i),j=Number(b.dataset.j);if(scanBusy&&a!=='nav')return;switch(a){case'share-app':await shareLiftTap();break;case'check-updates':await checkPublishedVersion(true);break;case'whats-new':showWhatsNew();break;case'nav':if(scanBusy){toast('Whiteboard scan is in progress.');return}navTo(id);break;case'camera':$('#camera').click();break;case'upload':$('#upload').click();break;case'recognize':await recognize();break;case'manual':beginManual(page==='scan'?scanPhoto:'');break;case'manual-history':beginManual();if(selectedDate){draft.date=selectedDate;render()}break;case'demo':sample();break;case'cancel':if(confirm('Discard unsaved workout?')){draft=null;page='scan';render()}break;case'editor-profile':editorProfile=id;render();break;case'add-exercise':(draft.people[editorProfile]??=[]).push(blankExercise());render();break;case'remove-exercise':if(confirm('Remove this exercise?')){draft.people[editorProfile].splice(i,1);render()}break;case'add-set':{const es=draft.people[editorProfile][i].sets;es.push({weight:'',reps:settings.reps});render();break}case'remove-set':draft.people[editorProfile][i].sets.splice(j,1);render();break;case'copy-exercises':{const other=settings.profiles.find(p=>p.id!==editorProfile);if(!other)break;const dest=draft.people[other.id]??=[];for(const e of draft.people[editorProfile])if(e.name.trim()&&!dest.some(x=>x.name.toLowerCase()===e.name.toLowerCase()))dest.push({...blankExercise(e.name),notes:e.notes});editorProfile=other.id;render();break}case'save':await persistWorkout();break;case'detail':detailId=id;selectedProfile=historyProfile==='all'?'all':historyProfile;page='detail';render();window.scrollTo(0,0);break;case'detail-profile':selectedProfile=id;render();break;case'edit':draft=structuredClone(records.find(r=>r.id===detailId));editorProfile=selectedProfile;page='editor';render();break;case'delete':if(confirm('Permanently delete this workout?')){const old=records.slice();records=records.filter(r=>r.id!==detailId);try{await saveData()}catch(e){records=old;throw e}page='history';render();toast('Workout deleted')}break;case'open-profile':historyProfile=id;selectedDate='';page='history';render();window.scrollTo(0,0);break;case'history-profile':historyProfile=id;render();break;case'prev-month':month=new Date(month.getFullYear(),month.getMonth()-1,1);render();break;case'next-month':month=new Date(month.getFullYear(),month.getMonth()+1,1);render();break;case'date-filter':selectedDate=selectedDate===id?'':id;render();break;case'clear-date':selectedDate='';render();break;case'progress':progressProfile=id;progressExercise='';page='progress';render();window.scrollTo(0,0);break;case'progress-profile':progressProfile=id;progressExercise='';render();break;case'export':exportBackup();break;case'import':$('#backup').click();break}}
+async function importBackup(file){if(!file)return;const data=JSON.parse(await file.text());if(data.app!=='LiftTap'||!Array.isArray(data.records)||!data.records.every(validateBackup))throw Error('Invalid LiftTap backup.');const existing=new Set(records.map(r=>r.id)),added=data.records.filter(r=>!existing.has(r.id));if(!confirm(`Import ${added.length} new workouts? Existing workouts will not be overwritten.`))return;const old=records.slice();records.push(...added);sortRecords();try{await saveLocalMutation(added,[])}catch(e){records=old;throw e}render();toast(`${added.length} workouts imported`);runSharedSync()}
+async function handleAction(b){const a=b.dataset.action,id=b.dataset.id,i=Number(b.dataset.i),j=Number(b.dataset.j);if(scanBusy&&a!=='nav')return;switch(a){case'sync-connect':await connectSharedSync();break;case'sync-pause':await pauseSharedSync();break;case'sync-now':await runSharedSync(true);break;case'sync-use-cloud':await resolveSyncConflict(id,'cloud');break;case'sync-keep-local':await resolveSyncConflict(id,'local');break;case'sync-keep-both':await resolveSyncConflict(id,'both');break;case'share-app':await shareLiftTap();break;case'check-updates':await checkPublishedVersion(true);break;case'whats-new':showWhatsNew();break;case'nav':if(scanBusy){toast('Whiteboard scan is in progress.');return}navTo(id);break;case'camera':$('#camera').click();break;case'upload':$('#upload').click();break;case'recognize':await recognize();break;case'manual':beginManual(page==='scan'?scanPhoto:'');break;case'manual-history':beginManual();if(selectedDate){draft.date=selectedDate;render()}break;case'demo':sample();break;case'cancel':if(confirm('Discard unsaved workout?')){draft=null;page='scan';render()}break;case'editor-profile':editorProfile=id;render();break;case'add-exercise':(draft.people[editorProfile]??=[]).push(blankExercise());render();break;case'remove-exercise':if(confirm('Remove this exercise?')){draft.people[editorProfile].splice(i,1);render()}break;case'add-set':{const es=draft.people[editorProfile][i].sets;es.push({weight:'',reps:settings.reps});render();break}case'remove-set':draft.people[editorProfile][i].sets.splice(j,1);render();break;case'copy-exercises':{const other=settings.profiles.find(p=>p.id!==editorProfile);if(!other)break;const dest=draft.people[other.id]??=[];for(const e of draft.people[editorProfile])if(e.name.trim()&&!dest.some(x=>x.name.toLowerCase()===e.name.toLowerCase()))dest.push({...blankExercise(e.name),notes:e.notes});editorProfile=other.id;render();break}case'save':await persistWorkout();break;case'detail':detailId=id;selectedProfile=historyProfile==='all'?'all':historyProfile;page='detail';render();window.scrollTo(0,0);break;case'detail-profile':selectedProfile=id;render();break;case'edit':draft=structuredClone(records.find(r=>r.id===detailId));editorProfile=selectedProfile;page='editor';render();break;case'delete':if(confirm(syncState.paired?'Delete this workout? Shared deletions will also reach the other phone when synchronized.':'Permanently delete this workout?')){const old=records.slice(),removed=records.find(r=>r.id===detailId);records=records.filter(r=>r.id!==detailId);try{await saveLocalMutation([],removed?[removed]:[])}catch(e){records=old;throw e}page='history';render();toast('Workout deleted');runSharedSync()}break;case'open-profile':historyProfile=id;selectedDate='';page='history';render();window.scrollTo(0,0);break;case'history-profile':historyProfile=id;render();break;case'prev-month':month=new Date(month.getFullYear(),month.getMonth()-1,1);render();break;case'next-month':month=new Date(month.getFullYear(),month.getMonth()+1,1);render();break;case'date-filter':selectedDate=selectedDate===id?'':id;render();break;case'clear-date':selectedDate='';render();break;case'progress':progressProfile=id;progressExercise='';page='progress';render();window.scrollTo(0,0);break;case'progress-profile':progressProfile=id;progressExercise='';render();break;case'export':exportBackup();break;case'import':$('#backup').click();break}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b)return;try{await handleAction(b)}catch(err){toast(err.message||'Something went wrong.')}});
 document.addEventListener('input',e=>{const el=e.target;if(page!=='editor'||!draft)return;if(el.dataset.e!==undefined){const ex=draft.people[editorProfile][Number(el.dataset.e)];if(el.dataset.s!==undefined)ex.sets[Number(el.dataset.s)][el.dataset.k]=el.value;else ex[el.dataset.k]=el.value}else if(el.dataset.field)draft[el.dataset.field]=el.value});
 document.addEventListener('change',async e=>{const el=e.target;try{if(el.id==='camera'||el.id==='upload'){const f=el.files[0];el.value='';await acceptPhoto(f);return}if(el.id==='backup'){const f=el.files[0];el.value='';await importBackup(f);return}if(el.id==='progress-select'){progressExercise=el.value;render();return}if(page==='editor'&&el.dataset.field){draft[el.dataset.field]=el.value;return}if(page!=='settings')return;if(el.dataset.profileName){const name=el.value.trim();if(!name){toast('Profile name cannot be blank.');render();return}settings.profiles.find(p=>p.id===el.dataset.profileName).name=name}else{const key=el.dataset.setting||el.dataset.field;if(!key)return;let value=el.type==='checkbox'?el.checked:el.value.trim();if(['sets','reps'].includes(key)){value=Number(value);if(!Number.isInteger(value)||value<1||value>(key==='sets'?20:500)){toast('Enter a valid default.');render();return}}settings[key]=value}await saveData();toast('Settings saved')}catch(err){toast(err.message||'Could not save.')}});
@@ -76,8 +76,182 @@ async function shareLiftTap(){
  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);toast('App link copied ✓');return}}catch{}
  prompt('Copy this LiftTap app link:',url);
 }
+
+// Separate household authorization; persisted offline outbox and optimistic revisions.
+const SHARED_SYNC_URL='https://lifttap.biggscorey.workers.dev/sync';
+function newSyncState(){return {paired:false,enabled:false,code:'',cursor:0,revs:{},outbox:{},conflicts:{},lastSync:''}}
+let syncState=newSyncState(),syncBusy=false,syncConnecting=false,syncError='';
+const syncKey=id=>'id:'+id;
+function syncPayload(r){
+ const people={};for(const id of Object.keys(r.people||{}).sort())people[id]=(r.people[id]||[]).map(e=>({name:String(e.name||''),notes:String(e.notes??'').slice(0,2000),sets:e.sets.map(s=>({weight:s.weight===''||s.weight==null?'':Number(s.weight),reps:s.reps===''||s.reps==null?'':Number(s.reps)}))}));
+ return {id:r.id,title:r.title,date:r.date,time:r.time,unit:r.unit,notes:String(r.notes??'').slice(0,4000),people,warnings:Array.isArray(r.warnings)?r.warnings.slice(0,30).map(w=>String(w).slice(0,300)):[],demo:false};
+}
+function syncSame(a,b){return a===null||b===null?a===b:JSON.stringify(syncPayload(a))===JSON.stringify(syncPayload(b))}
+function queueSharedMutation(r,deleted=false){
+ if(!syncState.paired||!r||r.demo)return;
+ const k=syncKey(r.id),previous=syncState.outbox[k];
+ syncState.outbox[k]={id:r.id,op:uid(),expected:previous?.expected??syncState.revs[k]??0,record:deleted?null:syncPayload(r)};
+}
+async function saveLocalMutation(saved,deleted){
+ const before=structuredClone(syncState);
+ try{for(const r of saved)queueSharedMutation(r);for(const r of deleted)queueSharedMutation(r,true);await saveData()}
+ catch(e){syncState=before;throw e}
+}
+function sharedStatus(){
+ const n=Object.keys(syncState.outbox).length,c=Object.keys(syncState.conflicts).length;
+ if(syncError)return syncError+(n?' · '+n+' pending':'');
+ if(!syncState.enabled)return syncState.paired?'Paused. Changes remain on this phone until syncing resumes.':'Not connected. Your workouts stay on this phone.';
+ if(syncBusy)return 'Synchronizing workout history…';
+ if(c)return c+' workout conflict(s) need review.';
+ if(n)return n+' workout change(s) queued for sync.';
+ return syncState.lastSync?'Connected · Last synced '+new Date(syncState.lastSync).toLocaleString():'Connected · Waiting for first sync';
+}
+function sharedConflictHTML(){
+ return Object.entries(syncState.conflicts).map(([k,row])=>{
+ const q=syncState.outbox[k];if(!q)return '';
+ const name=q.record?.title||row?.record?.title||'Deleted workout';
+ return '<div class="sync-conflict"><strong>'+esc(name)+'</strong><p class="muted">This workout changed on both phones. Choose which version to keep. Neither version is overwritten automatically.</p>'+
+ '<p class="muted">Mine: '+esc(q.record?q.record.title+' · '+q.record.date:'Deleted')+'<br>Shared: '+esc(row?.record?row.record.title+' · '+row.record.date:'Deleted')+'</p>'+
+ btn('Use shared version','sync-use-cloud','check','outline full','data-id="'+esc(q.id)+'"')+
+ btn('Keep my change','sync-keep-local','edit','outline full','data-id="'+esc(q.id)+'"')+
+ (q.record&&row?.record?btn('Keep both as separate workouts','sync-keep-both','plus','full','data-id="'+esc(q.id)+'"'):'')+'</div>';
+ }).join('');
+}
+function sharedSyncPanel(){
+ return '<div class="card settings-panel"><div class="row between"><h2>Shared workout sync</h2><span class="tag settings-version">'+(syncState.enabled?'Enabled':'Private')+'</span></div><p class="muted">Connect both phones with the same private sync code. One workout scan can update both devices. Original photos remain on the phone that saved them.</p>'+
+ (!syncState.enabled?'<label class="field">Private shared sync code<input type="password" id="shared-sync-code" autocomplete="off" spellcheck="false" placeholder="Enter your shared sync code"></label>'+btn(syncState.paired?'Resume shared sync':'Connect shared sync','sync-connect','','settings-line full'):btn('↻ Sync now','sync-now','','settings-line full')+btn('Pause shared sync','sync-pause','','settings-line full'))+
+ '<p id="shared-sync-status" class="muted" role="status">'+esc(sharedStatus())+'</p><div id="shared-sync-conflicts">'+sharedConflictHTML()+'</div></div>';
+}
+function refreshSharedStatus(){
+ const el=$('#shared-sync-status');if(el)el.textContent=sharedStatus();
+ const conflicts=$('#shared-sync-conflicts');if(conflicts)conflicts.innerHTML=sharedConflictHTML();
+}
+async function sharedRequest(body,code=syncState.code){
+ const res=await fetch(SHARED_SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(20000)});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw Error(data.error||'Shared sync request failed ('+res.status+').');
+ return data;
+}
+async function connectSharedSync(){
+ if(syncConnecting||syncBusy)return;
+ const entered=$('#shared-sync-code')?.value.trim()||syncState.code;
+ if(!entered||entered.length<24){toast('Enter the private sync code (at least 24 characters).');return}
+ if(!syncState.paired&&!confirm('Connect to your private shared history? Existing real workouts on this phone will be merged into the shared database. Original photos stay local.'))return;
+ syncConnecting=true;syncError='';
+ try{
+ const result=await sharedRequest({action:'ping'},entered);
+ if(!result.ok||result.protocol!==1)throw Error('Shared sync backend is not ready.');
+ const before=structuredClone(syncState);
+ try{syncState.code=entered;syncState.enabled=true;if(!syncState.paired){syncState.paired=true;for(const r of records)queueSharedMutation(r)}await saveData()}
+ catch(e){syncState=before;throw e}
+ if(page==='settings')render();toast('Private shared sync connected');
+ }catch(e){syncError=e.message||'Could not connect to shared sync.';refreshSharedStatus();toast(syncError)}
+ finally{syncConnecting=false}
+ if(syncState.enabled)runSharedSync();
+}
+async function pauseSharedSync(){
+ if(!syncState.enabled)return;
+ syncState.enabled=false;
+ try{await saveData()}catch(e){syncState.enabled=true;throw e}
+ syncError='';render();toast('Shared sync paused. Local workouts are retained.');
+}
+function applySharedRecord(id,record){
+ const existing=records.find(r=>r.id===id);
+ records=records.filter(r=>r.id!==id);
+ if(record)records.push({...record,photo:existing?.photo||''});
+ sortRecords();
+}
+function mergeSharedRow(row){
+ if(!row||typeof row.id!=='string'||!Number.isSafeInteger(row.rev)||row.rev<1)return false;
+ const k=syncKey(row.id),q=syncState.outbox[k],known=syncState.revs[k]||0;
+ if(row.rev<known)return false;
+ if(q){
+  if(row.op===q.op||syncSame(q.record,row.record)){
+   syncState.revs[k]=row.rev;delete syncState.outbox[k];delete syncState.conflicts[k];return false;
+  }
+  if(row.rev>q.expected){syncState.conflicts[k]=row;syncState.revs[k]=Math.max(known,row.rev)}
+  return false;
+ }
+ if(row.rev<=known)return false;
+ syncState.revs[k]=row.rev;delete syncState.conflicts[k];
+ applySharedRecord(row.id,row.record);return true;
+}
+function syncCanApply(code){return syncState.enabled&&syncState.code===code&&!draft&&!scanBusy&&!pendingWrites&&!syncConnecting}
+async function persistSyncResult(mutate){
+ const before=structuredClone(syncState),oldRecords=records.slice();
+ try{const changed=mutate();await saveData();return changed}
+ catch(e){syncState=before;records=oldRecords;throw e}
+}
+async function runSharedSync(manual=false){
+ if(!syncState.enabled||syncBusy||syncConnecting||!syncCanApply(syncState.code)){if(manual)toast('Sync is paused or a workout is being edited.');return}
+ syncBusy=true;syncError='';refreshSharedStatus();
+ const code=syncState.code;let changed=false;
+ try{
+ for(let i=0;i<10;i++){
+  const result=await sharedRequest({action:'pull',cursor:syncState.cursor},code);
+  if(!syncCanApply(code))return;
+  if(!result.ok||!Array.isArray(result.rows)||!Number.isSafeInteger(result.cursor)||result.cursor<syncState.cursor)throw Error('Invalid sync response.');
+  changed=(await persistSyncResult(()=>{let c=false;for(const row of result.rows)c=mergeSharedRow(row)||c;syncState.cursor=result.cursor;return c}))||changed;
+  if(!result.more)break;
+  if(i===9)return;
+ }
+ const queued=Object.entries(syncState.outbox).filter(([k])=>!syncState.conflicts[k]).slice(0,20);
+ for(const [k,q] of queued){
+  if(!syncCanApply(code))return;
+  if(syncState.outbox[k]?.op!==q.op)continue;
+  const result=await sharedRequest({action:'push',...q},code);
+  if(!syncCanApply(code))return;
+  await persistSyncResult(()=>{
+   const current=syncState.outbox[k];
+   if(!current)return false;
+   if(result.ok&&result.row?.op===q.op){
+    syncState.revs[k]=result.row.rev;
+    if(current.op===q.op){delete syncState.outbox[k];delete syncState.conflicts[k]}
+    else if(current.expected===q.expected)current.expected=result.row.rev;
+   }else if(result.conflict){
+    if(result.row&&syncSame(current.record,result.row.record)){syncState.revs[k]=result.row.rev;delete syncState.outbox[k];delete syncState.conflicts[k]}
+    else {syncState.conflicts[k]=result.row||{id:q.id,rev:0,record:null};syncState.revs[k]=result.row?.rev||0}
+   }else throw Error('Invalid shared mutation response.');
+   return false;
+  });
+ }
+ if(!syncCanApply(code))return;
+ await persistSyncResult(()=>{syncState.lastSync=new Date().toISOString();return false});
+ if(manual)toast(Object.keys(syncState.conflicts).length?'Sync complete. Review conflicts.':'Workout sync complete');
+ }catch(e){syncError=e.message||'Could not sync. Changes are saved locally.';if(manual)toast(syncError)}
+ finally{syncBusy=false;if(changed&&!draft&&!scanBusy&&['home','history','detail','profiles','progress'].includes(page))render();refreshSharedStatus()}
+}
+async function resolveSyncConflict(id,choice){
+ if(syncBusy||syncConnecting){toast('Sync is in progress. Try again in a moment.');return}
+ const k=syncKey(id),row=syncState.conflicts[k],q=syncState.outbox[k];if(!row||!q)return;
+ if(!confirm(choice==='cloud'?'Replace your conflicting local change with the shared version?':choice==='local'?'Send your local version to both phones?':'Keep both versions as separate workouts?'))return;
+ await persistSyncResult(()=>{
+  syncState.revs[k]=row.rev||0;
+  if(choice==='local'){
+   q.expected=row.rev||0;q.op=uid();
+  }else{
+   const original=records.find(r=>r.id===id);
+   applySharedRecord(id,row.record);
+   delete syncState.outbox[k];
+   if(choice==='both'&&q.record){
+    const copy={...q.record,id:uid(),photo:original?.photo||''};
+    records.push(copy);sortRecords();queueSharedMutation(copy);
+   }
+  }
+  delete syncState.conflicts[k];return true;
+ });
+ render();runSharedSync();
+}
+function initSharedSync(){
+ setTimeout(()=>runSharedSync(),900);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)runSharedSync()});
+ window.addEventListener('focus',()=>runSharedSync());
+ window.addEventListener('online',()=>runSharedSync());
+ setInterval(()=>{if(!document.hidden)runSharedSync()},30000);
+}
+
 const updateSeenKey='lifttap-last-seen-version';
-const RELEASE_NOTES=['The bottom Settings tab is now More, with the same three-dot icon as MacroTap.','The installed LiftTap app now blocks pinch and double-tap zoom while retaining normal scrolling.','Improved narrow-screen field sizing and prevented automatic iPhone input zoom.'];
+const RELEASE_NOTES=['Private shared workout history: save on either phone and sync both profiles.','Automatic foreground syncing, manual Sync now, offline change queue, and explicit conflict resolution.','Original whiteboard photos stay on the phone that saved them; syncing never calls the AI scanner.','Set up the private Cloudflare database and shared sync code to activate this feature.'];
 let releaseCheckInProgress=false,lastReleaseCheckTime=0,releasePromptedVersion='',releaseTimer=0,releaseDialogKind='',updateApplying=false,releaseRegistration=null;
 function isNewerVersion(candidate,installed){
  const a=candidate.split('.').map(Number),b=installed.split('.').map(Number);
@@ -95,7 +269,7 @@ function showWhatsNew(){
 function checkForNewVersion(hadExistingData){
  try{const last=localStorage.getItem(updateSeenKey);const wasUpgrade=new URLSearchParams(location.search).has('lift-update');if(last!==VERSION){if(last!==null||hadExistingData||wasUpgrade)showWhatsNew();localStorage.setItem(updateSeenKey,VERSION)}if(wasUpgrade){const url=new URL(location.href);url.searchParams.delete('lift-update');window.history.replaceState(null,'',url.href)}}catch(e){/* storage or modal unavailable; continue logging */}
 }
-function updateSafe(){return !draft&&!scanBusy&&!scanPhoto&&!pendingWrites&&!document.hidden&&page!=='editor'&&page!=='scan';}
+function updateSafe(){return !draft&&!scanBusy&&!scanPhoto&&!pendingWrites&&!syncBusy&&!syncConnecting&&!document.hidden&&page!=='editor'&&page!=='scan';}
 function autoUpdateSafe(){return updateSafe()&&page!=='settings';}
 function recentAttempt(remote){try{const old=JSON.parse(sessionStorage.getItem('lifttap-update-attempt')||'null');return old?.version===remote&&Date.now()-old.time<120000}catch{return false}}
 async function applyPublishedVersion(remote,automatic=false){
@@ -145,4 +319,4 @@ function initUpdates(hadExistingData){
  window.addEventListener('pageshow',e=>{if(e.persisted)checkPublishedVersion()});
  setInterval(()=>{if(!document.hidden)checkPublishedVersion()},60000);
 }
-(async()=>{try{db=await openDB();const data=await getData();if(data){settings={...defaultSettings,...data.settings};delete settings.pin;records=data.records||[];sortRecords()}render();initUpdates(Boolean(data))}catch(e){$('#main').innerHTML=`<div class="card"><h1>Storage unavailable</h1><p>${esc(e.message)}. Open LiftTap in a regular browser tab with local storage enabled.</p></div>`}})();
+(async()=>{try{db=await openDB();const data=await getData();if(data){settings={...defaultSettings,...data.settings};delete settings.pin;records=data.records||[];syncState={...newSyncState(),...(data.syncState||{})};sortRecords()}render();initUpdates(Boolean(data));initSharedSync()}catch(e){$('#main').innerHTML=`<div class="card"><h1>Storage unavailable</h1><p>${esc(e.message)}. Open LiftTap in a regular browser tab with local storage enabled.</p></div>`}})();
