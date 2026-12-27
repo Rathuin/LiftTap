@@ -440,7 +440,7 @@ async function persistWorkout(){
   if(reviewed)settings={...settings,exerciseAliases:reviewed.aliases,exerciseSeparate:reviewed.separate};
   records=records.filter(r=>r.id!==d.id);records.push(d);sortRecords();
   try{await saveLocalMutation([d],[])}catch(e){records=old;settings=oldSettings;throw e}
-  detailId=d.id;selectedProfile=editorProfile;draft=null;scanPhoto='';scanStatus='';page='detail';render();toast('Workout saved');window.scrollTo(0,0);runSharedSync();runLiftGarmin('sync');
+  detailId=d.id;selectedProfile=editorProfile;draft=null;scanPhoto='';scanStatus='';page='detail';render();toast('Workout saved');window.scrollTo(0,0);runSharedSync();
  }finally{savingWorkout=false}
 }
 async function compressPhoto(file){if(!file.type.startsWith('image/'))throw Error('Choose an image file.');const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const ratio=Math.min(1,2000/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*ratio));canvas.height=Math.max(1,Math.round(img.height*ratio));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.86)}catch(e){throw Error('This photo format could not be opened. Try a JPEG or PNG.')}finally{URL.revokeObjectURL(url)}}
@@ -451,7 +451,7 @@ async function recognize(){if(scanBusy)return;if(!scanPhoto){toast('Take or uplo
 function exportBackup(){const safeSettings={...settings,endpoint:'',token:''};const blob=new Blob([JSON.stringify({app:'LiftTap',version:VERSION,settings:safeSettings,records})],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`LiftTap-backup-${localDate()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported')}
 function validateBackup(r){return r&&typeof r.id==='string'&&typeof r.title==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&/^\d{2}:\d{2}$/.test(r.time)&&['lb','kg'].includes(r.unit)&&r.people&&typeof r.people==='object'&&Object.values(r.people).every(es=>Array.isArray(es)&&es.every(e=>typeof e.name==='string'&&Array.isArray(e.sets)&&e.sets.every(s=>s&&typeof s==='object')))&&(!r.photo||/^data:image\/(jpeg|png|webp);base64,/.test(r.photo))}
 async function importBackup(file){if(!file)return;const data=JSON.parse(await file.text());if(data.app!=='LiftTap'||!Array.isArray(data.records)||!data.records.every(validateBackup))throw Error('Invalid LiftTap backup.');const existing=new Set(records.map(r=>r.id)),added=data.records.filter(r=>!existing.has(r.id));if(!confirm(`Import ${added.length} new workouts? Existing workouts will not be overwritten.`))return;const old=records.slice();records.push(...added);sortRecords();try{await saveLocalMutation(added,[])}catch(e){records=old;throw e}render();toast(`${added.length} workouts imported`);runSharedSync()}
-async function handleAction(b){const a=b.dataset.action,id=b.dataset.id,i=Number(b.dataset.i),j=Number(b.dataset.j);if(scanBusy&&a!=='nav')return;switch(a){case'garmin-sync':await runLiftGarmin('sync',true);break;case'garmin-link':case'garmin-unlink':case'garmin-clear':await changeGarminMatch(a);break;case'plan-day':{const n=Number(id);if(Number.isInteger(n)&&n>=0&&n<planDays.length){planOverride=n;render()}break}case'plan-profile':if(id==='all'||settings.profiles.some(p=>p.id===id)){planProfile=id;render()}break;case'chart-prev':stepProgressPoint(-1);break;case'chart-next':stepProgressPoint(1);break;case'merge-exercises':await mergeExerciseNames();break;case'suggest-merge':await mergeExerciseNames(b.dataset.from,b.dataset.into);break;case'suggest-separate':await keepExerciseSeparate(b.dataset.from,b.dataset.into);break;case'sync-connect':await connectSharedSync();break;case'sync-pause':await pauseSharedSync();break;case'sync-now':await runSharedSync(true);break;case'sync-use-cloud':await resolveSyncConflict(id,'cloud');break;case'sync-keep-local':await resolveSyncConflict(id,'local');break;case'sync-keep-both':await resolveSyncConflict(id,'both');break;case'share-app':await shareLiftTap();break;case'check-updates':await checkPublishedVersion(true);break;case'whats-new':showWhatsNew();break;case'nav':if(scanBusy){toast('Whiteboard scan is in progress.');return}navTo(id);break;case'camera':$('#camera').click();break;case'upload':$('#upload').click();break;case'recognize':await recognize();break;case'manual':beginManual(page==='scan'?scanPhoto:'');break;case'manual-history':beginManual();if(selectedDate){draft.date=selectedDate;render()}break;case'demo':sample();break;case'cancel':if(confirm('Discard unsaved workout?')){draft=null;page='scan';render()}break;case'editor-profile':editorProfile=id;render();break;case'add-exercise':(draft.people[editorProfile]??=[]).push(blankExercise());render();break;case'remove-exercise':if(confirm('Remove this exercise?')){draft.people[editorProfile].splice(i,1);render()}break;case'add-set':{const es=draft.people[editorProfile][i].sets;es.push({weight:'',reps:settings.reps});render();break}case'remove-set':draft.people[editorProfile][i].sets.splice(j,1);render();break;case'copy-exercises':{const other=settings.profiles.find(p=>p.id!==editorProfile);if(!other)break;const dest=draft.people[other.id]??=[];for(const e of draft.people[editorProfile])if(e.name.trim()&&!dest.some(x=>x.name.toLowerCase()===e.name.toLowerCase()))dest.push({...blankExercise(e.name),notes:e.notes});editorProfile=other.id;render();break}case'save':await persistWorkout();break;case'detail':detailId=id;selectedProfile=historyProfile==='all'?'all':historyProfile;page='detail';render();window.scrollTo(0,0);break;case'detail-profile':selectedProfile=id;render();break;case'edit':draft=structuredClone(records.find(r=>r.id===detailId));editorProfile=selectedProfile;page='editor';render();break;case'delete':if(confirm(syncState.paired?'Delete this workout? Shared deletions will also reach the other phone when synchronized.':'Permanently delete this workout?')){const old=records.slice(),removed=records.find(r=>r.id===detailId);records=records.filter(r=>r.id!==detailId);try{await saveLocalMutation([],removed?[removed]:[])}catch(e){records=old;throw e}page='history';render();toast('Workout deleted');runSharedSync()}break;case'open-profile':historyProfile=id;selectedDate='';page='history';render();window.scrollTo(0,0);break;case'history-profile':historyProfile=id;render();break;case'prev-month':month=new Date(month.getFullYear(),month.getMonth()-1,1);render();break;case'next-month':month=new Date(month.getFullYear(),month.getMonth()+1,1);render();break;case'date-filter':selectedDate=selectedDate===id?'':id;render();break;case'clear-date':selectedDate='';render();break;case'progress-mode':if(id==='overall'||id==='exercise'){progressMode=id;progressPointId='';progressExercise='';render()}break;case'progress':progressMode='overall';progressPointId='';progressProfile=id;progressExercise='';progressDay='all';page='progress';render();window.scrollTo(0,0);break;case'progress-profile':progressPointId='';progressProfile=id;progressExercise='';progressDay='all';render();break;case'export':exportBackup();break;case'import':$('#backup').click();break}}
+async function handleAction(b){const a=b.dataset.action,id=b.dataset.id,i=Number(b.dataset.i),j=Number(b.dataset.j);if(scanBusy&&a!=='nav')return;switch(a){case'garmin-sync':await runLiftGarmin('sync',true);break;case'garmin-profile-sync':if(['coco','briggles'].includes(selectedProfile))await runLiftGarmin('check',true,{profile:selectedProfile});break;case'garmin-link':case'garmin-unlink':case'garmin-clear':case'garmin-retry':await changeGarminMatch(a);break;case'plan-day':{const n=Number(id);if(Number.isInteger(n)&&n>=0&&n<planDays.length){planOverride=n;render()}break}case'plan-profile':if(id==='all'||settings.profiles.some(p=>p.id===id)){planProfile=id;render()}break;case'chart-prev':stepProgressPoint(-1);break;case'chart-next':stepProgressPoint(1);break;case'merge-exercises':await mergeExerciseNames();break;case'suggest-merge':await mergeExerciseNames(b.dataset.from,b.dataset.into);break;case'suggest-separate':await keepExerciseSeparate(b.dataset.from,b.dataset.into);break;case'sync-connect':await connectSharedSync();break;case'sync-pause':await pauseSharedSync();break;case'sync-now':await runSharedSync(true);break;case'sync-use-cloud':await resolveSyncConflict(id,'cloud');break;case'sync-keep-local':await resolveSyncConflict(id,'local');break;case'sync-keep-both':await resolveSyncConflict(id,'both');break;case'share-app':await shareLiftTap();break;case'check-updates':await checkPublishedVersion(true);break;case'whats-new':showWhatsNew();break;case'nav':if(scanBusy){toast('Whiteboard scan is in progress.');return}navTo(id);break;case'camera':$('#camera').click();break;case'upload':$('#upload').click();break;case'recognize':await recognize();break;case'manual':beginManual(page==='scan'?scanPhoto:'');break;case'manual-history':beginManual();if(selectedDate){draft.date=selectedDate;render()}break;case'demo':sample();break;case'cancel':if(confirm('Discard unsaved workout?')){draft=null;page='scan';render()}break;case'editor-profile':editorProfile=id;render();break;case'add-exercise':(draft.people[editorProfile]??=[]).push(blankExercise());render();break;case'remove-exercise':if(confirm('Remove this exercise?')){draft.people[editorProfile].splice(i,1);render()}break;case'add-set':{const es=draft.people[editorProfile][i].sets;es.push({weight:'',reps:settings.reps});render();break}case'remove-set':draft.people[editorProfile][i].sets.splice(j,1);render();break;case'copy-exercises':{const other=settings.profiles.find(p=>p.id!==editorProfile);if(!other)break;const dest=draft.people[other.id]??=[];for(const e of draft.people[editorProfile])if(e.name.trim()&&!dest.some(x=>x.name.toLowerCase()===e.name.toLowerCase()))dest.push({...blankExercise(e.name),notes:e.notes});editorProfile=other.id;render();break}case'save':await persistWorkout();break;case'detail':detailId=id;selectedProfile=historyProfile==='all'?'all':historyProfile;page='detail';render();window.scrollTo(0,0);break;case'detail-profile':selectedProfile=id;render();break;case'edit':draft=structuredClone(records.find(r=>r.id===detailId));editorProfile=selectedProfile;page='editor';render();break;case'delete':if(confirm(syncState.paired?'Delete this workout? Shared deletions will also reach the other phone when synchronized.':'Permanently delete this workout?')){const old=records.slice(),removed=records.find(r=>r.id===detailId);records=records.filter(r=>r.id!==detailId);try{await saveLocalMutation([],removed?[removed]:[])}catch(e){records=old;throw e}page='history';render();toast('Workout deleted');runSharedSync()}break;case'open-profile':historyProfile=id;selectedDate='';page='history';render();window.scrollTo(0,0);break;case'history-profile':historyProfile=id;render();break;case'prev-month':month=new Date(month.getFullYear(),month.getMonth()-1,1);render();break;case'next-month':month=new Date(month.getFullYear(),month.getMonth()+1,1);render();break;case'date-filter':selectedDate=selectedDate===id?'':id;render();break;case'clear-date':selectedDate='';render();break;case'progress-mode':if(id==='overall'||id==='exercise'){progressMode=id;progressPointId='';progressExercise='';render()}break;case'progress':progressMode='overall';progressPointId='';progressProfile=id;progressExercise='';progressDay='all';page='progress';render();window.scrollTo(0,0);break;case'progress-profile':progressPointId='';progressProfile=id;progressExercise='';progressDay='all';render();break;case'export':exportBackup();break;case'import':$('#backup').click();break}}
 document.addEventListener('click',async e=>{const point=e.target.closest('[data-progress-point]');if(point){selectProgressPoint(point.dataset.progressPoint);return}const b=e.target.closest('button[data-action]');if(!b)return;try{await handleAction(b)}catch(err){toast(err.message||'Something went wrong.')}});
 document.addEventListener('keydown',e=>{const point=e.target.closest?.('[data-progress-point]');if(point&&(e.key==='Enter'||e.key===' ')){e.preventDefault();selectProgressPoint(point.dataset.progressPoint)}});
 document.addEventListener('input',e=>{const el=e.target;if(page!=='editor'||!draft)return;if(el.dataset.e!==undefined){const ex=draft.people[editorProfile][Number(el.dataset.e)];if(el.dataset.s!==undefined)ex.sets[Number(el.dataset.s)][el.dataset.k]=el.value;else ex[el.dataset.k]=el.value}else if(el.dataset.field)draft[el.dataset.field]=el.value});
@@ -540,7 +540,7 @@ async function pauseSharedSync(){
  if(!syncState.enabled)return;
  syncState.enabled=false;
  try{await saveData()}catch(e){syncState.enabled=true;throw e}
- syncError='';liftGarminData=null;liftGarminError='';liftGarminLastCheck=0;render();toast('Shared sync paused. Local workouts are retained.');
+ syncError='';liftGarminData=null;liftGarminError='';liftGarminLastCheck=0;liftGarminCheckQueued=false;render();toast('Shared sync paused. Local workouts are retained.');
 }
 function applySharedRecord(id,record){
  const existing=records.find(r=>r.id===id);
@@ -572,7 +572,7 @@ async function persistSyncResult(mutate){
 async function runSharedSync(manual=false){
  if(!syncState.enabled||syncBusy||syncConnecting||!syncCanApply(syncState.code)){if(manual)toast('Sync is paused or a workout is being edited.');return}
  syncBusy=true;syncError='';refreshSharedStatus();
- const code=syncState.code;let changed=false;
+ const code=syncState.code;let changed=false,uploaded=false;
  try{
  for(let i=0;i<10;i++){
   const result=await sharedRequest({action:'pull',cursor:syncState.cursor},code);
@@ -587,6 +587,7 @@ async function runSharedSync(manual=false){
   if(!syncCanApply(code))return;
   if(syncState.outbox[k]?.op!==q.op)continue;
   const result=await sharedRequest({action:'push',...q},code);
+  if(result.ok&&result.row?.op===q.op)uploaded=true;
   if(!syncCanApply(code))return;
   await persistSyncResult(()=>{
    const current=syncState.outbox[k];
@@ -606,7 +607,7 @@ async function runSharedSync(manual=false){
  await persistSyncResult(()=>{syncState.lastSync=new Date().toISOString();return false});
  if(manual)toast(Object.keys(syncState.conflicts).length?'Sync complete. Review conflicts.':'Workout sync complete');
  }catch(e){syncError=e.message||'Could not sync. Changes are saved locally.';if(manual)toast(syncError)}
- finally{syncBusy=false;if(changed&&!draft&&!scanBusy&&['home','planner','history','detail','profiles','progress'].includes(page))render();refreshSharedStatus()}
+ finally{syncBusy=false;if(changed&&!draft&&!scanBusy&&['home','planner','history','detail','profiles','progress'].includes(page))render();refreshSharedStatus();if((uploaded||changed)&&syncState.enabled&&syncState.code===code)runLiftGarmin('check')}
 }
 async function resolveSyncConflict(id,choice){
  if(syncBusy||syncConnecting){toast('Sync is in progress. Try again in a moment.');return}
@@ -638,7 +639,7 @@ function initSharedSync(){
 }
 
 const updateSeenKey='lifttap-last-seen-version';
-const RELEASE_NOTES=['LiftTap can display separate Garmin activity summaries for Coco and Briggles after private sharing is configured.','View logged sets, reps, recorded volume, Garmin duration, calories and heart rate in each workout.','Confident matches are automatic; ambiguous matches can be reviewed manually.','Existing workouts, photos, scanner settings and shared sync are unchanged.'];
+const RELEASE_NOTES=['LiftTap can display separate Garmin activity summaries for Coco and Briggles after private sharing is configured.','View logged sets, reps, recorded volume, Garmin duration, calories and heart rate in each workout.','Independent Garmin jobs start when either phone uploads a workout and stop once matched; ambiguous matches can be reviewed manually.','Existing workouts, photos, scanner settings and shared sync are unchanged.'];
 let releaseCheckInProgress=false,lastReleaseCheckTime=0,releasePromptedVersion='',releaseTimer=0,releaseDialogKind='',updateApplying=false,releaseRegistration=null;
 function isNewerVersion(candidate,installed){
  const a=candidate.split('.').map(Number),b=installed.split('.').map(Number);
@@ -742,32 +743,19 @@ function garminWallTime(value){
 }
 function garminMatches(source,profile,data){
  const rows=source.filter(r=>!r.demo&&Array.isArray(r.people?.[profile])&&r.people[profile].length);
- const activities=Array.isArray(data?.activities)?data.activities:[],links=data?.links||{};
- const byId=new Map(activities.map(a=>[String(a.id),a])),result=new Map(),reserved=new Set();
- // A manual choice (including an explicit no-link) always takes precedence.
- for(const [workoutId,activityId] of Object.entries(links)){
-  if(activityId!==null)reserved.add(String(activityId));
-  const a=byId.get(String(activityId));
-  result.set(workoutId,{activity:a||null,manual:true,state:a?'linked':activityId===null?'unlinked':'missing'});
- }
- const edges=new Map(),counts=new Map();
+ const byId=new Map((data?.activities||[]).map(a=>[String(a.id),a])),result=new Map(),used=new Set();
+ // The authoritative server stores both automatic and manual matches, not
+ // whichever phone has the newest local copy. Never infer a match from cache.
+ const manual=data?.links||{},automatic=data?.autoLinks||{},jobs=data?.jobs||{};
  for(const r of rows){
-  if(result.has(r.id))continue;
-  const t=garminWallTime(r.date+'T'+r.time);
-  const candidates=activities.filter(a=>{
-   if(reserved.has(String(a.id))||!Number.isFinite(t))return false;
-   const s=garminWallTime(a.start),e=garminWallTime(a.end);
-   return Number.isFinite(s)&&Number.isFinite(e)&&e>=s&&t>=s-45*60000&&t<=e+90*60000;
-  });
-  edges.set(r.id,candidates);
-  for(const a of candidates)counts.set(String(a.id),(counts.get(String(a.id))||0)+1);
- }
- for(const r of rows){
-  if(result.has(r.id))continue;
-  const c=edges.get(r.id)||[];
-  // Auto-link only a mutually unique candidate. Multiple possibilities are never guessed.
-  if(c.length===1&&counts.get(String(c[0].id))===1)result.set(r.id,{activity:c[0],manual:false,state:'linked'});
-  else result.set(r.id,{activity:null,manual:false,state:c.length?'review':'unmatched'});
+  const hasManual=Object.hasOwn(manual,r.id),hasAuto=Object.hasOwn(automatic,r.id);
+  const activityId=hasManual?manual[r.id]:hasAuto?automatic[r.id]:null;
+  const a=activityId!==null?byId.get(String(activityId)):null;
+  const job=jobs[r.id]||{};
+  const duplicate=a&&used.has(String(a.id));
+  if(a&&!duplicate)used.add(String(a.id));
+  const state=duplicate?'review':hasManual||hasAuto?(a?'linked':activityId===null?'unlinked':'missing'):job.state==='matched'?'missing':job.state||'waiting';
+  result.set(r.id,{activity:a&&!duplicate?a:null,manual:hasManual,state,nextAttempt:job.nextAttempt??null,attempts:job.attempts??0});
  }
  return result;
 }
@@ -788,7 +776,7 @@ function loggedStats(record,profile){
 }
 // GARMIN_MATCH_END
 const LIFT_GARMIN_URL='https://macrotap.biggscorey.workers.dev/api/lifttap-garmin';
-let liftGarminData=null,liftGarminBusy=false,liftGarminError='',liftGarminLastCheck=0;
+let liftGarminData=null,liftGarminBusy=false,liftGarminError='',liftGarminLastCheck=0,liftGarminCheckQueued=false;
 const liftGarminMessage=code=>({rate:'Garmin is rate limiting requests. Cached activity summaries are retained.',auth:'Garmin authorization needs attention.',format:'Garmin returned an unexpected response. Cached summaries are retained.',unavailable:'Garmin temporarily unavailable. Cached summaries are retained.'})[code]||'';
 function garminDuration(n){
  if(n===null||!Number.isFinite(n))return '—';
@@ -800,14 +788,17 @@ function garminSettings(){
  const lines=settings.profiles.map(p=>{
   const x=data?.[p.id];
   let state=!syncState.enabled?'Connect shared sync first':!x?'Not checked':!x.enabled?'Not connected':x.syncing?'Syncing…':x.lastSuccess?'Last synced '+new Date(x.lastSuccess).toLocaleString():'Waiting for first sync';
+  const pending=Object.values(x?.jobs||{}).filter(j=>j.state==='pending');
+  if(x?.enabled&&pending.length)state+=' · '+pending.length+' waiting for match';
   if(x?.error)state+=' · '+liftGarminMessage(x.error);
   return '<div class="summary-row"><span>'+esc(p.name)+'</span><small>'+esc(state)+'</small></div>';
  }).join('');
  return '<div class="card settings-panel"><div class="row between"><h2>Garmin workout stats</h2><span class="tag settings-neutral">Shared</span></div>'+
  '<p class="muted">Garmin strength summaries are matched to each person\'s lifting log. No workout, calories or other Garmin data is written back. Both profiles can view the opted-in summaries.</p>'+lines+
  (liftGarminError?'<p class="muted">'+esc(liftGarminError)+'</p>':'')+
+ (liftGarminData?.discoveryError?'<p class="muted">Shared workout discovery is temporarily unavailable. It will retry automatically.</p>':'')+
  (syncState.enabled?btn(liftGarminBusy?'Checking Garmin…':'Sync Garmin now','garmin-sync','history','settings-line full',liftGarminBusy?'disabled':''):'')+
- '<p class="muted">Hourly background refresh after setup. Up to 90 days of activity history. Manual sync is limited to once per five minutes per account.</p></div>';
+ '<p class="muted">Garmin checks start when a shared workout is uploaded, independently for each participant. Pending matches retry about every five minutes for the first hour, then every 30 minutes for up to 24 hours. Matched workouts stop syncing. Up to 90 days of initial history.</p></div>';
 }
 function garminDetail(record,profile){
  if(record.demo||!record.people?.[profile]?.length)return '';
@@ -816,7 +807,8 @@ function garminDetail(record,profile){
  const lift='<div class="card"><h2>'+esc(profileName(profile))+' · Workout summary</h2><div class="grid3">'+stat('Sets',String(stats.sets))+stat('Reps',garminMetric(stats.reps))+stat('Volume',garminMetric(stats.load,' '+record.unit))+'</div>'+(stats.incomplete?'<p class="muted">Totals include recorded values only; missing weights or reps are not assumed to be zero.</p>':'')+'</div>';
  if(!syncState.enabled)return lift;
  const m=data?.enabled?garminMatches(records,profile,data).get(record.id):null,a=m?.activity;
- const note=!data?'Garmin summaries not loaded yet.':!data.enabled?'Garmin is not connected for this profile.':m?.state==='review'?'Multiple possible activities; select the correct one.':m?.state==='missing'?'The previously linked activity is no longer in the synced window.':m?.state==='unlinked'?'Manually left unlinked.':'No confident Garmin match yet.';
+ const note=!data?'Garmin summaries not loaded yet.':!data.enabled?'Garmin is not connected for this profile.':m?.state==='review'?'Multiple possible activities or overlapping logged workouts; select the correct match.':m?.state==='missing'?'The saved activity summary is unavailable.':m?.state==='unlinked'?'Manually left unlinked.':m?.state==='expired'?'No confident activity matched within the retry window. Select a candidate or retry manually.':m?.state==='pending'?'Waiting for '+profileName(profile)+'’s Garmin activity.'+(m.nextAttempt?' Next check around '+new Date(m.nextAttempt).toLocaleString()+'.':''):'Waiting for this shared workout to be discovered.';
+
  let html='<div class="card stack"><div class="row between"><h2>Garmin activity</h2>'+(a?'<span class="tag">'+(m.manual?'Manually linked':'Auto-matched')+'</span>':'')+'</div>';
  if(a){
   html+='<p class="muted">'+esc(fmtDate(a.day))+' · '+esc(fmtTime(a.start.slice(11,16)))+' · Strength</p><div class="grid2">'+
@@ -834,24 +826,24 @@ function garminDetail(record,profile){
    '<label class="field">Garmin workout<select id="garmin-match-select"><option value="">Choose strength activity</option>'+
    options.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===a?.id?'selected':'')+'>'+esc(x.day+' · '+fmtTime(x.start.slice(11,16))+' · '+garminDuration(x.duration))+'</option>').join('')+'</select></label>'+
    (options.length?btn('Link selected activity','garmin-link','check','outline full'):'<p class="muted">No nearby strength activities found.</p>')+
-   btn('Leave unlinked','garmin-unlink','x','outline full')+(m?.manual?btn('Reset automatic matching','garmin-clear','history','outline full'):'')+'</div></details>';
+   btn('Leave unlinked','garmin-unlink','x','outline full')+(m?.manual||a?btn('Reset automatic matching','garmin-clear','history','outline full'):'')+'</div></details>';
  }
- html+=btn(liftGarminBusy?'Checking Garmin…':'Sync Garmin now','garmin-sync','history','outline full',liftGarminBusy?'disabled':'')+'</div>';
+ html+=(data?.enabled&&m?.state==='expired'||data?.enabled&&m?.state==='review'?btn(liftGarminBusy?'Checking Garmin…':'Retry this profile','garmin-retry','history','outline full',liftGarminBusy?'disabled':''):!a?btn(liftGarminBusy?'Checking Garmin…':'Check this profile','garmin-profile-sync','history','outline full',liftGarminBusy?'disabled':''):'')+'</div>';
  return lift+html;
 }
 async function runLiftGarmin(action='status',manual=false,extra={}){
  if(!syncState.enabled||!syncState.code){liftGarminData=null;liftGarminError='';return}
- if(liftGarminBusy){if(manual)toast('Garmin sync is already in progress.');return}
+ if(liftGarminBusy){if(action==='check'&&!manual&&!extra.profile)liftGarminCheckQueued=true;if(manual)toast('Garmin sync is already in progress.');return}
  if(!manual&&action==='status'&&Date.now()-liftGarminLastCheck<60000)return;
  const code=syncState.code;
  liftGarminBusy=true;liftGarminLastCheck=Date.now();
  if(manual&&page==='settings')render();
  try{
-  const r=await fetch(LIFT_GARMIN_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify({action,...extra}),cache:'no-store',signal:AbortSignal.timeout(70000)});
+  const r=await fetch(LIFT_GARMIN_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify({action,...extra}),cache:'no-store',signal:AbortSignal.timeout(115000)});
   const j=await r.json().catch(()=>({}));
   if(!syncState.enabled||syncState.code!==code)return;
   if(!r.ok||!j.ok)throw Object.assign(Error(j.error||'Garmin sharing is not available yet.'),{status:r.status});
-  if(!j.profiles||!['coco','briggles'].every(p=>j.profiles[p]&&Array.isArray(j.profiles[p].activities)))throw Error('Invalid Garmin summary response.');
+  if(!j.profiles||!['coco','briggles'].every(p=>j.profiles[p]&&Array.isArray(j.profiles[p].activities)&&j.profiles[p].jobs&&j.profiles[p].autoLinks))throw Error('Garmin workout queue is not ready.');
   liftGarminData=j;liftGarminError='';
   if(manual)toast(action==='link'||action==='clear'?'Garmin match saved.':'Garmin summaries checked.');
  }catch(e){
@@ -862,12 +854,14 @@ async function runLiftGarmin(action='status',manual=false,extra={}){
  }finally{
   liftGarminBusy=false;
   if(!draft&&!scanBusy&&(page==='detail'||page==='settings')&&(manual||!document.activeElement?.matches('input,textarea,select')&&!document.querySelector('#main details[open]')))render();
+  if(liftGarminCheckQueued){liftGarminCheckQueued=false;if(syncState.enabled&&syncState.code===code)runLiftGarmin('check')}
  }
 }
 async function changeGarminMatch(action){
  const r=records.find(x=>x.id===detailId),profile=selectedProfile;
  if(!r||r.demo||!r.people?.[profile]?.length)return;
  if(action==='garmin-clear')return runLiftGarmin('clear',true,{workoutId:r.id,profile});
+ if(action==='garmin-retry')return runLiftGarmin('retry',true,{workoutId:r.id,profile});
  if(action==='garmin-unlink')return runLiftGarmin('link',true,{workoutId:r.id,profile,activityId:null});
  const activityId=$('#garmin-match-select')?.value;
  if(!activityId){toast('Choose a Garmin activity first.');return}
