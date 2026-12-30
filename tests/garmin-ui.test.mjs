@@ -8,7 +8,7 @@ const act=(id,cal,totalSets,totalReps)=>({id,totalSets,totalReps,day:'2026-12-20
 const state={profiles:{coco:{enabled:true,activities:[act('101',486,21,210)],links:{},autoLinks:{r:'101'},jobs:{r:{state:'matched'}}},briggles:{enabled:true,activities:[act('202',312,20,200)],links:{},autoLinks:{r:'202'},jobs:{r:{state:'matched'}}}}};
 function setup(){
  const c=vm.createContext({records:[record],syncState:{enabled:true,code:'fake-code'},settings:{profiles:[{id:'coco',name:'Coco'},{id:'briggles',name:'Briggles'}]},esc:x=>String(x??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),fmt:n=>String(n),fmtDate:x=>x,fmtTime:x=>x,profileName:x=>x==='coco'?'Coco':'Briggles',btn:(l,a)=>'<button data-action="'+a+'">'+l+'</button>',draft:null,scanBusy:false,page:'home',document:{activeElement:null,querySelector:()=>null},render:()=>{},toast:()=>{},AbortSignal,...{fetch:async()=>({ok:true,json:async()=>state})}});
- vm.runInContext(code+'\nthis.api={garminDetail,garminSettings,runLiftGarmin,setData:x=>liftGarminData=x};',c);
+ vm.runInContext(code+'\nthis.api={garminDetail,garminSettings,runLiftGarmin,changeGarminMatch,setData:x=>liftGarminData=x};',c);
  return {c,api:c.api};
 }
 test('renders correct selected profile Garmin and lift stats; unavailable is not zero',()=>{
@@ -57,4 +57,34 @@ test('Garmin totals are shown only in the activity card, independently of board 
  api.setData(missing);
  assert.match(api.garminDetail(record,'coco'),/Total sets<\/small><strong>—/);
  assert.match(api.garminDetail(record,'coco'),/Total reps<\/small><strong>—/);
+});
+
+test('Check this profile targets the visible workout and discloses cooldown instead of false success',async()=>{
+ const {c,api}=setup(),pending=structuredClone(state);
+ pending.profiles.coco.autoLinks={};pending.profiles.coco.activities=[];pending.profiles.coco.jobs.r={state:'pending',nextAttempt:Date.now()-1000,lastAttempt:Date.now()-30000};
+ api.setData(pending);
+ c.detailId='r';c.selectedProfile='coco';c.page='detail';
+ let body,feedback,rendered=0;
+ c.toast=x=>{feedback=x};c.render=()=>{rendered++};
+ c.fetch=async(url,opts)=>{body=JSON.parse(opts.body);return {ok:true,json:async()=>({ok:true,...pending,checkResult:{state:'cooldown',nextAttempt:Date.now()+30000}})}};
+ await api.changeGarminMatch('garmin-profile-sync');
+ assert.deepEqual(body,{action:'check',workoutId:'r',profile:'coco'});
+ assert.match(feedback,/checked recently/);assert.ok(rendered>=2);
+ const html=api.garminDetail(record,'coco');assert.match(html,/Last Garmin attempt/);assert.match(html,/Ready for the next check/);assert.match(html,/checked recently/);
+ assert.doesNotMatch(api.garminDetail(record,'briggles'),/checked recently/);
+ c.fetch=async()=>({ok:true,json:async()=>({ok:true,...state,checkResult:{state:'checked'}})});
+ await api.changeGarminMatch('garmin-profile-sync');
+ assert.match(feedback,/Coco’s Garmin activity matched/);
+ assert.match(api.garminDetail(record,'coco'),/Total sets<\/small><strong>21/);
+});
+test('a real check with no match reports no matching activity; old server no-op is not reported as success',async()=>{
+ const {c,api}=setup(),pending=structuredClone(state);
+ pending.profiles.coco.autoLinks={};pending.profiles.coco.activities=[];pending.profiles.coco.jobs.r={state:'pending',nextAttempt:Date.now()+300000,lastAttempt:Date.now()-1000};
+ api.setData(pending);let feedback;c.toast=x=>feedback=x;
+ c.fetch=async()=>({ok:true,json:async()=>({ok:true,...pending,checkResult:{state:'checked'}})});
+ await api.runLiftGarmin('check',true,{profile:'coco',workoutId:'r'});
+ assert.match(feedback,/no matching activity found yet/);
+ c.fetch=async()=>({ok:true,json:async()=>({ok:true,...pending})});
+ await api.runLiftGarmin('check',true,{profile:'coco',workoutId:'r'});
+ assert.match(feedback,/No new Garmin check completed/);
 });

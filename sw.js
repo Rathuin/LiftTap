@@ -1,4 +1,4 @@
-const VERSION='1.3.1',CACHE='lifttap-'+VERSION;
+const VERSION='1.3.2',CACHE='lifttap-'+VERSION;
 const FILES=['./index.html','./style.css?v='+VERSION,'./app.js?v='+VERSION,'./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const urlFor=f=>new URL(f,self.registration.scope);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
