@@ -1,4 +1,4 @@
-const VERSION='1.3.0',CACHE='lifttap-'+VERSION;
+const VERSION='1.3.1',CACHE='lifttap-'+VERSION;
 const FILES=['./index.html','./style.css?v='+VERSION,'./app.js?v='+VERSION,'./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const urlFor=f=>new URL(f,self.registration.scope);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -39,3 +39,4 @@ self.addEventListener('fetch',e=>{
   const response=await fetch(e.request,{cache:'no-store'});if(response.ok&&current)await cache.put(e.request,response.clone());return response;
  })());
 });
+

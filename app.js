@@ -14,7 +14,7 @@ if (LIFTTAP_STANDALONE) {
     if (e.cancelable) e.preventDefault();
   }, {passive:false});
 }
-const VERSION='1.3.0', $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VERSION='1.3.1', $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths={more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',scan:'<path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M4 12h16"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',profiles:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',settings:'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="M10.5 2h3l.6 2.4 1.5.9 2.4-.7 2.1 2.1-.7 2.4.9 1.5 2.2.6v3l-2.2.6-.9 1.5.7 2.4-2.1 2.1-2.4-.7-1.5.9-.6 2.1h-3l-.6-2.1-1.5-.9-2.4.7-2.1-2.1.7-2.4-.9-1.5-2.2-.6v-3l2.2-.6.9-1.5-.7-2.4 2.1-2.1 2.4.7 1.5-.9.6-2.4Z"/>',dumbbell:'<path d="M2 10v4m3-7v10m3-12v14m8-14v14m3-12v10m3-7v4M8 12h8"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',plus:'<path d="M12 5v14M5 12h14"/>',chevron:'<path d="m9 18 6-6-6-6"/>',back:'<path d="m15 18-6-6 6-6"/>',check:'<path d="m4 12 5 5L20 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',edit:'<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>',trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',chart:'<path d="M4 20V4m0 16h17M8 15l4-4 3 2 5-7"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',camera:'<path d="M3 7h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/>'};
 const ico=(n,cl='')=>`<svg class="icon ${cl}" viewBox="0 0 24 24" aria-hidden="true">${paths[n]||paths.info}</svg>`;
 const defaultSettings={sets:3,reps:10,unit:'lb',duplicates:true,endpoint:'',token:'',profiles:[{id:'coco',name:'Coco'},{id:'briggles',name:'Briggles'}]};
@@ -813,10 +813,11 @@ function garminDetail(record,profile){
  if(a){
   html+='<p class="muted">'+esc(fmtDate(a.day))+' · '+esc(fmtTime(a.start.slice(11,16)))+' · Strength</p><div class="grid2">'+
     stat('Duration',garminDuration(a.duration))+stat('Calories',garminMetric(a.calories,' kcal'))+
+    stat('Total sets',garminMetric(a.totalSets))+stat('Total reps',garminMetric(a.totalReps))+
     stat('Avg heart rate',garminMetric(a.avgHR,' bpm'))+stat('Max heart rate',garminMetric(a.maxHR,' bpm'))+
     stat('Aerobic effect',garminMetric(a.aerobic))+stat('Anaerobic effect',garminMetric(a.anaerobic))+
     stat('Training load',garminMetric(a.load))+(a.elapsed!==a.duration?stat('Elapsed time',garminDuration(a.elapsed)):'')+
-    '</div><p class="muted">Source: Garmin Connect. Missing metrics are shown as —; lift totals are not changed.</p>';
+    '</div><p class="muted">Source: Garmin Connect. Set and rep totals include what Garmin recorded, including warm-ups; your whiteboard totals above are unchanged. Missing metrics are shown as —.</p>';
  }else html+='<p class="muted">'+esc(note)+'</p>';
  if(data?.error)html+='<p class="muted">'+esc(liftGarminMessage(data.error))+'</p>';
  if(liftGarminError)html+='<p class="muted">'+esc(liftGarminError)+'</p>';
@@ -877,3 +878,4 @@ function initLiftGarmin(){
 }
 
 (async()=>{try{db=await openDB();const data=await getData();if(data){settings={...defaultSettings,...data.settings};delete settings.pin;records=data.records||[];syncState={...newSyncState(),...(data.syncState||{})};sortRecords()}render();initUpdates(Boolean(data));initSharedSync();initLiftGarmin()}catch(e){$('#main').innerHTML=`<div class="card"><h1>Storage unavailable</h1><p>${esc(e.message)}. Open LiftTap in a regular browser tab with local storage enabled.</p></div>`}})();
+

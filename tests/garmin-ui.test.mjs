@@ -4,8 +4,8 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 const code=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8').split('// GARMIN_MATCH_START')[1].split('(async()=>{try{db=await openDB();')[0].split('\n').slice(1).join('\n');
 const record={id:'r',date:'2026-12-20',time:'11:03',unit:'lb',people:{coco:[{sets:[{weight:100,reps:10}]}],briggles:[{sets:[{weight:50,reps:10}]}]}};
-const act=(id,cal)=>({id,day:'2026-12-20',start:'2026-12-20T10:00',end:'2026-12-20T11:00',duration:3600,elapsed:3600,calories:cal,avgHR:120,maxHR:150,aerobic:2.1,anaerobic:0,load:null});
-const state={profiles:{coco:{enabled:true,activities:[act('101',486)],links:{},autoLinks:{r:'101'},jobs:{r:{state:'matched'}}},briggles:{enabled:true,activities:[act('202',312)],links:{},autoLinks:{r:'202'},jobs:{r:{state:'matched'}}}}};
+const act=(id,cal,totalSets,totalReps)=>({id,totalSets,totalReps,day:'2026-12-20',start:'2026-12-20T10:00',end:'2026-12-20T11:00',duration:3600,elapsed:3600,calories:cal,avgHR:120,maxHR:150,aerobic:2.1,anaerobic:0,load:null});
+const state={profiles:{coco:{enabled:true,activities:[act('101',486,21,210)],links:{},autoLinks:{r:'101'},jobs:{r:{state:'matched'}}},briggles:{enabled:true,activities:[act('202',312,20,200)],links:{},autoLinks:{r:'202'},jobs:{r:{state:'matched'}}}}};
 function setup(){
  const c=vm.createContext({records:[record],syncState:{enabled:true,code:'fake-code'},settings:{profiles:[{id:'coco',name:'Coco'},{id:'briggles',name:'Briggles'}]},esc:x=>String(x??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),fmt:n=>String(n),fmtDate:x=>x,fmtTime:x=>x,profileName:x=>x==='coco'?'Coco':'Briggles',btn:(l,a)=>'<button data-action="'+a+'">'+l+'</button>',draft:null,scanBusy:false,page:'home',document:{activeElement:null,querySelector:()=>null},render:()=>{},toast:()=>{},AbortSignal,...{fetch:async()=>({ok:true,json:async()=>state})}});
  vm.runInContext(code+'\nthis.api={garminDetail,garminSettings,runLiftGarmin,setData:x=>liftGarminData=x};',c);
@@ -39,4 +39,22 @@ test('pending Bri and matched Coco display distinct statuses and do not show sta
  const a=api.garminDetail(record,'coco'),b=api.garminDetail(record,'briggles');
  assert.match(a,/486 kcal/);assert.match(b,/Waiting for Briggles/);assert.doesNotMatch(b,/312 kcal/);
  assert.match(api.garminSettings(),/1 waiting for match/);
+});
+
+
+test('Garmin totals are shown only in the activity card, independently of board totals',()=>{
+ const {api}=setup();api.setData(state);
+ for(const [p,sets,reps,volume] of [['coco',21,210,1000],['briggles',20,200,500]]){
+  const [board,garmin]=api.garminDetail(record,p).split('<h2>Garmin activity</h2>');
+  assert.match(board,/<small>Sets<\/small><strong>1<\/strong>/);
+  assert.match(board,/<small>Reps<\/small><strong>10<\/strong>/);
+  assert.ok(board.includes(volume+' lb'));
+  assert.ok(garmin.includes('<small>Total sets</small><strong>'+sets+'</strong>'));
+  assert.ok(garmin.includes('<small>Total reps</small><strong>'+reps+'</strong>'));
+  assert.doesNotMatch(board,/Total sets|Total reps/);
+ }
+ const missing=structuredClone(state);delete missing.profiles.coco.activities[0].totalSets;missing.profiles.coco.activities[0].totalReps=null;
+ api.setData(missing);
+ assert.match(api.garminDetail(record,'coco'),/Total sets<\/small><strong>—/);
+ assert.match(api.garminDetail(record,'coco'),/Total reps<\/small><strong>—/);
 });
