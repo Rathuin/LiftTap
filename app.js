@@ -14,8 +14,15 @@ if (LIFTTAP_STANDALONE) {
     if (e.cancelable) e.preventDefault();
   }, {passive:false});
 }
-const VERSION='1.3.2', $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VERSION='1.3.3', $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths={more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',scan:'<path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M4 12h16"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',profiles:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',settings:'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="M10.5 2h3l.6 2.4 1.5.9 2.4-.7 2.1 2.1-.7 2.4.9 1.5 2.2.6v3l-2.2.6-.9 1.5.7 2.4-2.1 2.1-2.4-.7-1.5.9-.6 2.1h-3l-.6-2.1-1.5-.9-2.4.7-2.1-2.1.7-2.4-.9-1.5-2.2-.6v-3l2.2-.6.9-1.5-.7-2.4 2.1-2.1 2.4.7 1.5-.9.6-2.4Z"/>',dumbbell:'<path d="M2 10v4m3-7v10m3-12v14m8-14v14m3-12v10m3-7v4M8 12h8"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',plus:'<path d="M12 5v14M5 12h14"/>',chevron:'<path d="m9 18 6-6-6-6"/>',back:'<path d="m15 18-6-6 6-6"/>',check:'<path d="m4 12 5 5L20 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',edit:'<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>',trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',chart:'<path d="M4 20V4m0 16h17M8 15l4-4 3 2 5-7"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',camera:'<path d="M3 7h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/>'};
+Object.assign(paths,{
+ flame:'<path d="M12 2c1 5 5 6 5 11a5 5 0 0 1-10 0c0-3 2-5 5-11Z"/><path d="M12 13c-1 2-2 3 0 6"/>',
+ heart:'<path d="M20 8c0 4-8 10-8 10S4 12 4 8c0-4 5-5 8-1 3-4 8-3 8 1Z"/>',
+ pulse:'<path d="M2 12h4l3-7 4 14 3-7h6"/>',
+ layers:'<path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/>',
+ repeat:'<path d="m18 3 4 4-4 4M22 7H7a4 4 0 0 0-4 4m3 10-4-4 4-4M2 17h15a4 4 0 0 0 4-4"/>'
+});
 const ico=(n,cl='')=>`<svg class="icon ${cl}" viewBox="0 0 24 24" aria-hidden="true">${paths[n]||paths.info}</svg>`;
 const defaultSettings={sets:3,reps:10,unit:'lb',duplicates:true,endpoint:'',token:'',profiles:[{id:'coco',name:'Coco'},{id:'briggles',name:'Briggles'}]};
 let db,settings=structuredClone(defaultSettings),records=[],page='home',draft=null,selectedProfile='all',editorProfile='coco',historyProfile='all',selectedDate='',month=new Date(),detailId=null,scanPhoto='',scanStatus='',scanBusy=false,progressExercise='',progressProfile='coco';
@@ -116,7 +123,7 @@ function editor(){const exercises=draft.people[editorProfile]||[],existingNames=
 function calendar(){const y=month.getFullYear(),m=month.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();const list=records.filter(r=>historyProfile==='all'||r.people[historyProfile]?.length),dates=new Set(list.map(r=>r.date));return `<div class="card"><div class="row between">${btn('','prev-month','back','small')}<h3>${month.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h3>${btn('','next-month','chevron','small')}</div><div class="calendar">${['S','M','T','W','T','F','S'].map(d=>`<span class="weekday">${d}</span>`).join('')}${Array.from({length:first},()=>'<span class="blank"></span>').join('')}${Array.from({length:days},(_,i)=>{const d=localDate(new Date(y,m,i+1));return `<button data-action="date-filter" data-id="${d}" class="${dates.has(d)?'logged':''} ${selectedDate===d?'selected':''}" aria-label="${fmtDate(d)}">${i+1}</button>`}).join('')}</div></div>`}
 function history(){const list=records.filter(r=>(historyProfile==='all'||r.people[historyProfile]?.length)&&(!selectedDate||r.date===selectedDate));return `<h1>Workout history</h1>${profileSwitch(historyProfile,'history-profile',true)}${calendar()}${section(selectedDate?fmtDate(selectedDate):'All workouts',historyRows(list),selectedDate?'<button class="linkbtn" data-action="clear-date">Clear date</button>':'')}${btn('Log a workout','manual-history','plus','outline full')}`}
 function volume(e){return e.sets.reduce((a,s)=>a+(s.weight!==''&&s.weight!=null&&s.reps!==''&&s.reps!=null?Number(s.weight)*Number(s.reps):0),0)}
-function detail(){const r=records.find(x=>x.id===detailId);if(!r){page='history';return history()}const ids=settings.profiles.filter(p=>r.people[p.id]?.length);if(!settings.profiles.some(p=>p.id===selectedProfile))selectedProfile=ids[0]?.id||settings.profiles[0].id;return `<div class="row between"><h1>${esc(r.title)}</h1>${btn('Edit','edit','edit','small')}</div><p class="muted">${fmtDate(r.date)} · ${fmtTime(r.time)} · ${esc(participants(r))}</p>${r.demo?notice('Example workout — excluded from progress'):''}${profileSwitch(selectedProfile,'detail-profile')}${garminDetail(r,selectedProfile)}${(r.people[selectedProfile]||[]).map(e=>`<div class="card"><h2>${esc(e.name)}</h2>${e.notes?`<p class="muted">${esc(e.notes)}</p>`:''}${e.sets.map((s,i)=>`<div class="summary-row"><span>Set ${i+1}</span><strong>${s.weight===''||s.weight==null?'—':fmt(s.weight)+' '+esc(r.unit)} × ${s.reps===''||s.reps==null?'—':fmt(s.reps)}</strong></div>`).join('')}<div class="notice">${ico('chart')}<span>Recorded load × reps: <strong>${fmt(volume(e))} ${esc(r.unit)}</strong></span></div></div>`).join('')||empty('No sets for this profile','Switch profiles or edit this workout.')}${r.notes?`<div class="card"><h3>Notes</h3><p>${esc(r.notes)}</p></div>`:''}${r.photo?`<div class="card"><h3>Saved photo</h3><img class="photo" src="${esc(r.photo)}" alt="Saved whiteboard"></div>`:''}${btn('Delete workout','delete','trash','danger full')}`}
+function detail(){const r=records.find(x=>x.id===detailId);if(!r){page='history';return history()}const ids=settings.profiles.filter(p=>r.people[p.id]?.length);if(!settings.profiles.some(p=>p.id===selectedProfile))selectedProfile=ids[0]?.id||settings.profiles[0].id;return `<div class="row between workout-detail-heading"><h1>${esc(r.title)}</h1>${btn('Edit','edit','edit','small')}</div><p class="muted workout-detail-date">${fmtDate(r.date)} · ${fmtTime(r.time)} · ${esc(participants(r))}</p>${r.demo?notice('Example workout — excluded from progress'):''}${profileSwitch(selectedProfile,'detail-profile')}${garminDetail(r,selectedProfile)}${(r.people[selectedProfile]||[]).map(e=>`<div class="card workout-exercise"><h2>${esc(e.name)}</h2>${e.notes?`<p class="muted">${esc(e.notes)}</p>`:''}${e.sets.map((s,i)=>`<div class="summary-row"><span>Set ${i+1}</span><strong>${s.weight===''||s.weight==null?'—':fmt(s.weight)+' '+esc(r.unit)} × ${s.reps===''||s.reps==null?'—':fmt(s.reps)}</strong></div>`).join('')}<div class="notice">${ico('chart')}<span>Recorded load × reps: <strong>${fmt(volume(e))} ${esc(r.unit)}</strong></span></div></div>`).join('')||empty('No sets for this profile','Switch profiles or edit this workout.')}${r.notes?`<div class="card"><h3>Notes</h3><p>${esc(r.notes)}</p></div>`:''}${r.photo?`<div class="card"><h3>Saved photo</h3><img class="photo" src="${esc(r.photo)}" alt="Saved whiteboard"></div>`:''}${btn('Delete workout','delete','trash','danger full')}`}
 function profiles(){return `<h1>Profiles & progress</h1><p class="muted">Individual logs, shared workout sessions.</p>${settings.profiles.map(p=>`<div class="card"><div class="row between"><h2>${ico('user')} ${esc(p.name)}</h2><span class="tag">${records.filter(r=>!r.demo&&r.people[p.id]?.length).length} workouts</span></div>${btn('View workout history','open-profile','history','full',`data-id="${esc(p.id)}"`)}${btn('View progress','progress','chart','outline full',`data-id="${esc(p.id)}"`)}</div>`).join('')}`}
 
 /* Conservative exercise identity: never guess across equipment, grip, angle or unilateral variants. */
@@ -639,7 +646,7 @@ function initSharedSync(){
 }
 
 const updateSeenKey='lifttap-last-seen-version';
-const RELEASE_NOTES=['LiftTap can display separate Garmin activity summaries for Coco and Briggles after private sharing is configured.','View logged sets, reps, recorded volume, Garmin duration, calories and heart rate in each workout.','Independent Garmin jobs start when either phone uploads a workout and stop once matched; ambiguous matches can be reviewed manually.','Existing workouts, photos, scanner settings and shared sync are unchanged.'];
+const RELEASE_NOTES=['Redesigned workout details: a colorful compact Garmin dashboard with animated training-effect bars.','Matched Garmin sets and reps now drive the workout summary. Volume still comes from your whiteboard log.','Existing exercises, workout history, scanner settings and Garmin synchronization remain unchanged.'];
 let releaseCheckInProgress=false,lastReleaseCheckTime=0,releasePromptedVersion='',releaseTimer=0,releaseDialogKind='',updateApplying=false,releaseRegistration=null;
 function isNewerVersion(candidate,installed){
  const a=candidate.split('.').map(Number),b=installed.split('.').map(Number);
@@ -818,24 +825,51 @@ function garminSettings(){
  (syncState.enabled?btn(liftGarminBusy?'Checking Garmin…':'Sync Garmin now','garmin-sync','history','settings-line full',liftGarminBusy?'disabled':''):'')+
  '<p class="muted">Garmin checks start when a shared workout is uploaded, independently for each participant. Pending matches retry about every five minutes for the first hour, then every 30 minutes for up to 24 hours. Matched workouts stop syncing. Up to 90 days of initial history.</p></div>';
 }
+// Only an authorized, matched activity can supply summary counts. The
+// exercise log and its recorded volume remain independent and unmodified.
+const validGarminCount=n=>Number.isSafeInteger(n)&&n>=0;
+function exactGarminDuration(n){
+ if(typeof n!=='number'||!Number.isFinite(n)||n<0)return '—';
+ const sec=Math.round(n),h=Math.floor(sec/3600),m=Math.floor(sec/60)%60;
+ return (h?h+':':'')+(h?String(m).padStart(2,'0'):m)+':'+String(sec%60).padStart(2,'0');
+}
+function workoutSummaryTile(label,value,source,tone,icon,unit=''){
+ return '<div class="workout-summary-tile tone-'+tone+'"><div class="workout-summary-label">'+ico(icon)+'<small>'+esc(label)+'</small></div><strong>'+esc(value)+(unit?' <span class="workout-unit">'+esc(unit)+'</span>':'')+'</strong><span class="workout-source">'+esc(source)+'</span></div>';
+}
+function garminStatTile(label,value,tone,icon,secondary='',effect=null){
+ // An effect bar encodes the actual Garmin value on its 0–5 scale;
+ // unavailable values have no filled bar, never a made-up measurement.
+ const bar=typeof effect==='number'&&Number.isFinite(effect)&&effect>=0&&effect<=5
+  ?'<div class="garmin-effect-track" role="meter" aria-label="'+esc(label)+'" aria-valuemin="0" aria-valuemax="5" aria-valuenow="'+effect+'"><span style="--effect-width:'+(effect/5*100)+'%"></span></div>':'';
+ return '<div class="garmin-stat tone-'+tone+'"><div class="garmin-stat-label">'+ico(icon)+'<small>'+esc(label)+'</small></div><strong>'+esc(value)+'</strong>'+(secondary?'<span class="garmin-secondary">'+esc(secondary)+'</span>':'')+bar+'</div>';
+}
 function garminDetail(record,profile){
  if(record.demo||!record.people?.[profile]?.length)return '';
  const stats=loggedStats(record,profile),data=syncState.enabled?liftGarminData?.profiles?.[profile]:null;
- const stat=(name,value)=>'<div class="card stat"><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></div>';
- const lift='<div class="card"><h2>'+esc(profileName(profile))+' · Workout summary</h2><div class="grid3">'+stat('Sets',String(stats.sets))+stat('Reps',garminMetric(stats.reps))+stat('Volume',garminMetric(stats.load,' '+record.unit))+'</div>'+(stats.incomplete?'<p class="muted">Totals include recorded values only; missing weights or reps are not assumed to be zero.</p>':'')+'</div>';
- if(!syncState.enabled)return lift;
  const m=data?.enabled?garminMatches(records,profile,data).get(record.id):null,a=m?.activity;
+ const setsFromGarmin=validGarminCount(a?.totalSets),repsFromGarmin=validGarminCount(a?.totalReps);
+ const lift='<section class="workout-summary-card" aria-label="Workout summary"><h2>'+esc(profileName(profile))+' · Workout summary</h2><div class="workout-summary-grid">'+
+  workoutSummaryTile('Sets',garminMetric(setsFromGarmin?a.totalSets:stats.sets),setsFromGarmin?'Garmin':'Whiteboard','mint','layers')+
+  workoutSummaryTile('Reps',garminMetric(repsFromGarmin?a.totalReps:stats.reps),repsFromGarmin?'Garmin':'Whiteboard','violet','repeat')+
+  workoutSummaryTile('Volume',garminMetric(stats.load),'Whiteboard','gold','dumbbell',stats.load==null?'':record.unit)+
+  '</div>'+(stats.incomplete?'<p class="workout-summary-note">Whiteboard volume includes recorded weights and reps only.</p>':'')+'</section>';
+ if(!syncState.enabled)return lift;
  const note=!data?'Garmin summaries not loaded yet.':!data.enabled?'Garmin is not connected for this profile.':m?.state==='review'?'Multiple possible activities or overlapping logged workouts; select the correct match.':m?.state==='missing'?'The saved activity summary is unavailable.':m?.state==='unlinked'?'Manually left unlinked.':m?.state==='expired'?'No confident activity matched within the retry window. Select a candidate or retry manually.':m?.state==='pending'?'Waiting for '+profileName(profile)+'’s Garmin activity.'+(m.nextAttempt?(m.nextAttempt>Date.now()?' Next automatic check around '+new Date(m.nextAttempt).toLocaleString()+'.':' Ready for the next check.'):''):'Waiting for this shared workout to be discovered.';
 
- let html='<div class="card stack"><div class="row between"><h2>Garmin activity</h2>'+(a?'<span class="tag">'+(m.manual?'Manually linked':'Auto-matched')+'</span>':'')+'</div>';
+ let html='<section class="card garmin-dashboard stack" aria-label="Garmin activity"><div class="row between garmin-dashboard-head"><h2>Garmin activity</h2>'+(a?'<span class="garmin-match-badge">'+ico('check')+(m.manual?'Manually linked':'Auto-matched')+'</span>':'')+'</div>';
  if(a){
-  html+='<p class="muted">'+esc(fmtDate(a.day))+' · '+esc(fmtTime(a.start.slice(11,16)))+' · Strength</p><div class="grid2">'+
-    stat('Duration',garminDuration(a.duration))+stat('Calories',garminMetric(a.calories,' kcal'))+
-    stat('Total sets',garminMetric(a.totalSets))+stat('Total reps',garminMetric(a.totalReps))+
-    stat('Avg heart rate',garminMetric(a.avgHR,' bpm'))+stat('Max heart rate',garminMetric(a.maxHR,' bpm'))+
-    stat('Aerobic effect',garminMetric(a.aerobic))+stat('Anaerobic effect',garminMetric(a.anaerobic))+
-    stat('Training load',garminMetric(a.load))+(a.elapsed!==a.duration?stat('Elapsed time',garminDuration(a.elapsed)):'')+
-    '</div><p class="muted">Source: Garmin Connect. Set and rep totals include what Garmin recorded, including warm-ups; your whiteboard totals above are unchanged. Missing metrics are shown as —.</p>';
+  const elapsed=typeof a.elapsed==='number'&&Number.isFinite(a.elapsed)&&Math.round(a.elapsed)!==Math.round(a.duration)?'Elapsed '+exactGarminDuration(a.elapsed):'';
+  html+='<p class="garmin-session-meta">'+esc(fmtDate(a.day))+' · '+esc(fmtTime(a.start.slice(11,16)))+' · Strength</p><div class="garmin-metric-grid">'+
+    garminStatTile('Duration',exactGarminDuration(a.duration),'blue','history',elapsed)+
+    garminStatTile('Calories',garminMetric(a.calories,' kcal'),'gold','flame')+
+    garminStatTile('Training load',garminMetric(a.load),'violet','chart')+
+    garminStatTile('Total sets',garminMetric(a.totalSets),'mint','layers')+
+    garminStatTile('Total reps',garminMetric(a.totalReps),'mint','repeat')+
+    garminStatTile('Avg heart rate',garminMetric(a.avgHR,' bpm'),'rose','heart')+
+    garminStatTile('Aerobic effect',garminMetric(a.aerobic),'blue','pulse','',a.aerobic)+
+    garminStatTile('Anaerobic effect',garminMetric(a.anaerobic),'violet','pulse','',a.anaerobic)+
+    garminStatTile('Max heart rate',garminMetric(a.maxHR,' bpm'),'rose','heart')+
+    '</div><p class="garmin-source-note">Garmin Connect · Includes recorded warm-ups · — = unavailable</p>';
  }else {
   html+='<p class="muted">'+esc(note)+'</p>';
   if(m?.lastAttempt)html+='<p class="muted">Last Garmin attempt: '+esc(new Date(m.lastAttempt).toLocaleString())+'.</p>';
@@ -851,7 +885,7 @@ function garminDetail(record,profile){
    (options.length?btn('Link selected activity','garmin-link','check','outline full'):'<p class="muted">No nearby strength activities found.</p>')+
    btn('Leave unlinked','garmin-unlink','x','outline full')+(m?.manual||a?btn('Reset automatic matching','garmin-clear','history','outline full'):'')+'</div></details>';
  }
- html+=(data?.enabled&&m?.state==='expired'||data?.enabled&&m?.state==='review'?btn(liftGarminBusy?'Checking Garmin…':'Retry this profile','garmin-retry','history','outline full',liftGarminBusy?'disabled':''):!a?btn(liftGarminBusy?'Checking Garmin…':'Check this profile','garmin-profile-sync','history','outline full',liftGarminBusy?'disabled':''):'')+'</div>';
+ html+=(data?.enabled&&m?.state==='expired'||data?.enabled&&m?.state==='review'?btn(liftGarminBusy?'Checking Garmin…':'Retry this profile','garmin-retry','history','outline full',liftGarminBusy?'disabled':''):!a?btn(liftGarminBusy?'Checking Garmin…':'Check this profile','garmin-profile-sync','history','outline full',liftGarminBusy?'disabled':''):'')+'</section>';
  return lift+html;
 }
 async function runLiftGarmin(action='status',manual=false,extra={}){

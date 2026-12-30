@@ -26,3 +26,60 @@ input[type=date],input[type=time]{max-width:100%;min-width:0}
 
 /* Compact home shortcut and dedicated workout planner */
 .hero.plan-shortcut{display:block;width:100%;min-height:0;text-align:left;border:0;padding:14px 17px;border-radius:17px;color:#fff}.plan-shortcut .date{display:block;margin-bottom:4px;font-size:12px}.plan-shortcut-title{font-size:21px;font-weight:800;letter-spacing:-.5px;line-height:1.2}.plan-shortcut .row{position:relative;gap:8px}.plan-shortcut .watermark{width:110px;height:110px;top:-8px;right:12px;pointer-events:none}.plan-shortcut .plan-arrow{color:#9ddaff;width:24px;height:24px}.plan-shortcut-sub{display:block;position:relative;font-size:12px;line-height:1.35;color:#d9e3eb;margin-top:5px}.planner-heading{margin-bottom:6px}.planner-heading h1{font-size:25px}.planner-actions{margin-top:12px}.planner-actions .btn{min-width:0;padding:10px 8px;font-size:13px}.planner-actions .icon{width:19px;height:19px}
+
+
+/* Workout detail dashboard — compact, data-first and scoped to this view. */
+.workout-detail-heading{gap:10px;margin:0 0 4px}
+.workout-detail-heading h1{font-size:26px;line-height:1.12;min-width:0;overflow-wrap:anywhere}
+.workout-detail-heading .btn{flex:none}
+.workout-detail-date{font-size:12px;line-height:1.35}
+.workout-summary-card{position:relative;isolation:isolate;overflow:hidden;margin:10px 0 0;padding:14px 12px 12px;border:1px solid #274456;border-radius:17px;background:radial-gradient(ellipse at 95% -20%,#205c68 0%,transparent 57%),linear-gradient(115deg,#172633,#122c3b 75%,#123848);color:#f4faff;box-shadow:0 5px 15px #0d2c4220;animation:workout-dashboard-in .28s ease-out both}
+.workout-summary-card::after{content:'';position:absolute;z-index:-1;top:-70px;right:-52px;width:170px;height:170px;border:1px solid #70d7e52b;border-radius:50%;box-shadow:0 0 0 22px #70d7e510,0 0 0 47px #70d7e50a;pointer-events:none}
+.workout-summary-card h2{font-size:16px;letter-spacing:-.2px;margin-bottom:11px;line-height:1.2}
+.workout-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.workout-summary-tile{min-width:0;padding:8px 7px 7px;border:1px solid #ffffff15;border-radius:12px;background:#ffffff09;display:flex;flex-direction:column;gap:4px}
+.workout-summary-label{display:flex;align-items:center;gap:4px;min-width:0;color:var(--summary-accent)}
+.workout-summary-label .icon{height:14px;width:14px;stroke-width:1.9}
+.workout-summary-label small{font-size:11px;font-weight:650;color:#d6e7ef;line-height:1.15}
+.workout-summary-tile strong{font-size:clamp(17px,5.25vw,27px);line-height:1.15;letter-spacing:-.65px;color:var(--summary-accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.workout-unit{font-size:11px;letter-spacing:0;font-weight:650;color:#d6e7ef}
+.workout-source{font-size:11px;color:#b3cbd9;line-height:1.2}
+.workout-summary-tile.tone-mint{--summary-accent:#79f3cf}.workout-summary-tile.tone-violet{--summary-accent:#d6c3ff}.workout-summary-tile.tone-gold{--summary-accent:#ffd28c}
+.workout-summary-note{font-size:11px;color:#c0d3dd;margin-top:8px}
+.garmin-dashboard{padding:12px;margin-top:10px;border-radius:17px;gap:8px;background:#fff;border-color:#d9e2e8;box-shadow:0 3px 12px #1d34450a;animation:workout-dashboard-in .36s ease-out both}
+.garmin-dashboard-head{gap:6px}
+.garmin-dashboard h2{font-size:18px;letter-spacing:-.4px;line-height:1.2}
+.garmin-match-badge{display:inline-flex;gap:3px;align-items:center;background:#e4f7f0;color:#12644b;border-radius:999px;padding:5px 7px;font-size:10px;font-weight:700;white-space:nowrap}
+.garmin-match-badge .icon{height:13px;width:13px;stroke-width:2}
+.garmin-session-meta{font-size:11px;line-height:1.2;color:#607383}
+.garmin-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.garmin-stat{min-width:0;min-height:62px;padding:8px 7px 7px;display:flex;flex-direction:column;justify-content:flex-start;gap:5px;background:var(--tile-bg);border:1px solid var(--tile-border);border-radius:11px}
+.garmin-stat-label{display:flex;align-items:center;gap:4px;min-width:0;color:var(--tile-accent)}
+.garmin-stat-label .icon{width:13px;height:13px;stroke-width:2}
+.garmin-stat-label small{font-size:11px;line-height:1.15;font-weight:650;color:var(--tile-label);overflow-wrap:normal}
+.garmin-stat strong{font-size:clamp(15px,4.6vw,24px);color:var(--tile-ink);font-variant-numeric:tabular-nums;letter-spacing:-.55px;line-height:1.1;overflow-wrap:normal}
+.garmin-stat.tone-blue{--tile-bg:#eaf5ff;--tile-border:#d2e8f9;--tile-accent:#0877b8;--tile-label:#315f7c;--tile-ink:#124364}
+.garmin-stat.tone-gold{--tile-bg:#fff4e1;--tile-border:#f5e0ba;--tile-accent:#b56a10;--tile-label:#835718;--tile-ink:#79420b}
+.garmin-stat.tone-mint{--tile-bg:#e7f8f1;--tile-border:#ceebde;--tile-accent:#157f62;--tile-label:#336a56;--tile-ink:#14543e}
+.garmin-stat.tone-rose{--tile-bg:#fff0f2;--tile-border:#f7dbe0;--tile-accent:#bf4d65;--tile-label:#8b4756;--tile-ink:#87364a}
+.garmin-stat.tone-violet{--tile-bg:#f3edff;--tile-border:#e5d9fa;--tile-accent:#7952b3;--tile-label:#694f90;--tile-ink:#553781}
+.garmin-secondary{font-size:9px;line-height:1.15;color:var(--tile-label)}
+.garmin-effect-track{margin-top:auto;height:4px;overflow:hidden;border-radius:6px;background:var(--tile-border)}
+.garmin-effect-track span{display:block;height:100%;width:var(--effect-width);background:var(--tile-accent);border-radius:6px;transform-origin:left center;animation:garmin-effect-fill .7s cubic-bezier(.2,.75,.3,1) both}
+.garmin-source-note{font-size:10px;line-height:1.3;color:#657482}
+.garmin-dashboard details{padding:7px 0 0;border-top:1px solid #e6edf1;font-size:12px}
+.garmin-dashboard details summary{cursor:pointer;padding:8px 1px;min-height:30px;color:#507080;font-weight:650}
+.garmin-dashboard details[open] .stack{margin-top:8px}
+.workout-exercise{border-left:3px solid #51b4df}.workout-exercise h2{color:#23455b;font-size:18px}
+@keyframes workout-dashboard-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes garmin-effect-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(max-width:360px){
+ .workout-detail-heading h1{font-size:23px}
+ .workout-summary-card,.garmin-dashboard{padding:10px}
+ .workout-summary-grid,.garmin-metric-grid{gap:5px}
+ .workout-summary-tile,.garmin-stat{padding:7px 5px}
+ .garmin-stat-label{gap:3px}.garmin-stat-label .icon{width:11px;height:11px}
+ .garmin-stat-label small{font-size:10px}.garmin-stat strong{font-size:15px}
+ .workout-summary-tile strong{font-size:19px}.workout-summary-label small{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.workout-summary-card,.garmin-dashboard,.garmin-effect-track span{animation:none!important}}
